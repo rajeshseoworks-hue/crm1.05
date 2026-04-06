@@ -1,0 +1,147 @@
+<%
+const statusClasses = {
+  'New Lead': 'badge-status-new', 'Contacted': 'badge-status-contacted',
+  'Interested': 'badge-status-interested', 'Not Interested': 'badge-status-not-interested',
+  'HOT Client': 'badge-status-hot', 'Visit Planned': 'badge-status-visit-planned',
+  'Visit Done': 'badge-status-visit-done', 'Booked': 'badge-status-booked'
+};
+const todayStr = new Date().toISOString().split('T')[0];
+%>
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <div></div>
+  <a href="/leads/new" class="btn btn-primary"><i class="bi bi-plus"></i> Add Lead</a>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body py-2">
+    <form method="GET" action="/leads" class="row g-2 align-items-end">
+      <div class="col-sm-6 col-md-3 col-lg-2">
+        <label class="form-label mb-1 small">Search</label>
+        <input type="text" name="search" class="form-control form-control-sm" value="<%= filters.search || '' %>" placeholder="Name / Phone">
+      </div>
+      <div class="col-sm-6 col-md-3 col-lg-2">
+        <label class="form-label mb-1 small">Status</label>
+        <select name="status" class="form-select form-select-sm">
+          <option value="">All Status</option>
+          <% statuses.forEach(s => { %><option value="<%= s %>" <%= filters.status === s ? 'selected' : '' %>><%= s %></option><% }); %>
+        </select>
+      </div>
+      <% if (user.role === 'admin') { %>
+      <div class="col-sm-6 col-md-3 col-lg-2">
+        <label class="form-label mb-1 small">Project</label>
+        <select name="project_id" class="form-select form-select-sm">
+          <option value="">All Projects</option>
+          <% projects.forEach(p => { %><option value="<%= p.id %>" <%= filters.project_id == p.id ? 'selected' : '' %>><%= p.name %></option><% }); %>
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-3 col-lg-2">
+        <label class="form-label mb-1 small">Manager</label>
+        <select name="manager_id" class="form-select form-select-sm">
+          <option value="">All Managers</option>
+          <% managers.forEach(m => { %><option value="<%= m.id %>" <%= filters.manager_id == m.id ? 'selected' : '' %>><%= m.name %></option><% }); %>
+        </select>
+      </div>
+      <% } %>
+      <% if (user.role !== 'staff') { %>
+      <div class="col-sm-6 col-md-3 col-lg-2">
+        <label class="form-label mb-1 small">Staff</label>
+        <select name="assigned_to" class="form-select form-select-sm">
+          <option value="">All Staff</option>
+          <% staffList.forEach(s => { %><option value="<%= s.id %>" <%= filters.assigned_to == s.id ? 'selected' : '' %>><%= s.name %></option><% }); %>
+        </select>
+      </div>
+      <% } %>
+      <div class="col-sm-6 col-md-3 col-lg-2">
+        <label class="form-label mb-1 small">Source</label>
+        <select name="source" class="form-select form-select-sm">
+          <option value="">All Sources</option>
+          <% sources.forEach(s => { %><option value="<%= s.name %>" <%= filters.source === s.name ? 'selected' : '' %>><%= s.name %></option><% }); %>
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-3 col-lg-2">
+        <label class="form-label mb-1 small">Follow-up</label>
+        <select name="followup_type" class="form-select form-select-sm">
+          <option value="">All Follow-ups</option>
+          <option value="today" <%= filters.followup_type === 'today' ? 'selected' : '' %>>Today</option>
+          <option value="due" <%= filters.followup_type === 'due' ? 'selected' : '' %>>Overdue</option>
+          <option value="tomorrow" <%= filters.followup_type === 'tomorrow' ? 'selected' : '' %>>Tomorrow</option>
+          <option value="old" <%= filters.followup_type === 'old' ? 'selected' : '' %>>Old (7+ days)</option>
+          <option value="none" <%= filters.followup_type === 'none' ? 'selected' : '' %>>No Follow-up</option>
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-3 col-lg-2">
+        <label class="form-label mb-1 small">Date From</label>
+        <input type="date" name="date_from" class="form-control form-control-sm" value="<%= filters.date_from || '' %>">
+      </div>
+      <div class="col-sm-6 col-md-3 col-lg-2">
+        <label class="form-label mb-1 small">Date To</label>
+        <input type="date" name="date_to" class="form-control form-control-sm" value="<%= filters.date_to || '' %>">
+      </div>
+      <div class="col-sm-6 col-md-3 col-lg-2 d-flex gap-1">
+        <button type="submit" class="btn btn-sm btn-primary flex-grow-1">Filter</button>
+        <a href="/leads" class="btn btn-sm btn-outline-secondary">Clear</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header d-flex align-items-center justify-content-between">
+    <span class="fw-semibold">Leads <span class="badge bg-secondary"><%= pagination.total %></span></span>
+    <small class="text-muted">Page <%= pagination.page %> of <%= pagination.totalPages %></small>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0" style="font-size:.85rem;">
+      <thead class="table-light">
+        <tr>
+          <th>#</th><th>Name</th><th>Mobile</th><th>Project</th><th>Source</th><th>Assigned</th><th>Status</th><th>Follow-up</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (leads && leads.length) { %>
+          <% leads.forEach((lead, i) => {
+            const isOverdue = lead.next_followup_date && String(lead.next_followup_date).slice(0,10) < todayStr;
+          %>
+            <tr class="<%= isOverdue ? 'overdue' : '' %>">
+              <td class="text-muted"><small><%= lead.id %></small></td>
+              <td><a href="/leads/<%= lead.id %>" class="fw-semibold text-decoration-none"><%= lead.full_name %></a>
+                <% if (lead.last_remark) { %><br><small class="text-muted text-truncate d-inline-block" style="max-width:140px;" title="<%= lead.last_remark %>"><%= lead.last_remark %></small><% } %>
+              </td>
+              <td>
+                <a href="tel:<%= lead.mobile %>"><%= lead.mobile %></a>
+              </td>
+              <td><small><%= lead.project_name %></small></td>
+              <td><small><%= lead.source || '—' %></small></td>
+              <td><small><%= lead.assigned_name || '—' %></small></td>
+              <td><span class="badge <%= statusClasses[lead.status] || 'bg-secondary' %>"><%= lead.status %></span></td>
+              <td><small class="<%= isOverdue ? 'text-danger fw-semibold' : '' %>">
+                <% if (lead.next_followup_date) { %><%= String(lead.next_followup_date).slice(0,10) %><% if (isOverdue) { %> <i class="bi bi-exclamation-triangle-fill"></i><% } %><% } else { %><span class="text-muted">—</span><% } %>
+              </small></td>
+              <td class="table-actions">
+                <a href="/leads/<%= lead.id %>" class="btn btn-xs btn-outline-secondary btn-sm py-0 px-1" title="View"><i class="bi bi-eye"></i></a>
+                <a href="/leads/<%= lead.id %>/edit" class="btn btn-xs btn-outline-primary btn-sm py-0 px-1" title="Edit"><i class="bi bi-pencil"></i></a>
+                <a href="tel:<%= lead.mobile %>" class="btn btn-xs btn-outline-success btn-sm py-0 px-1" title="Call"><i class="bi bi-telephone"></i></a>
+                <a href="https://wa.me/<%= lead.mobile.replace(/\D/g,'') %>" target="_blank" class="btn btn-xs btn-success btn-sm py-0 px-1" title="WhatsApp" style="background:#25D366;border-color:#25D366;"><i class="bi bi-whatsapp"></i></a>
+              </td>
+            </tr>
+          <% }); %>
+        <% } else { %>
+          <tr><td colspan="9" class="text-center text-muted py-5">No leads found. <a href="/leads/new">Add the first lead</a>.</td></tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+  <% if (pagination.totalPages > 1) { %>
+  <div class="card-footer d-flex justify-content-between align-items-center">
+    <small class="text-muted">Showing <%= ((pagination.page-1)*pagination.limit)+1 %>–<%= Math.min(pagination.page*pagination.limit, pagination.total) %> of <%= pagination.total %></small>
+    <nav>
+      <ul class="pagination pagination-sm mb-0">
+        <% for (let p = 1; p <= pagination.totalPages; p++) { %>
+          <% const params = new URLSearchParams(filters); params.set('page', p); %>
+          <li class="page-item <%= p === pagination.page ? 'active' : '' %>"><a class="page-link" href="/leads?<%= params.toString() %>"><%= p %></a></li>
+        <% } %>
+      </ul>
+    </nav>
+  </div>
+  <% } %>
+</div>

@@ -1,0 +1,34 @@
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div></div>
+  <a href="/projects/new" class="btn btn-primary"><i class="bi bi-plus"></i> New Project</a>
+</div>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead class="table-light">
+        <tr><th>Name</th><th>Slug</th><th>Manager</th><th>Status</th><th>Created</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        <% projects.forEach(p => { %>
+          <tr>
+            <td class="fw-semibold"><%= p.name %></td>
+            <td><code><%= p.slug %></code></td>
+            <td><%= p.manager_name || '—' %></td>
+            <td><span class="badge <%= p.status === 'active' ? 'bg-success' : 'bg-secondary' %>"><%= p.status %></span></td>
+            <td><small><%= p.created_at ? String(p.created_at).slice(0,10) : '' %></small></td>
+            <td>
+              <a href="/projects/<%= p.id %>/edit" class="btn btn-sm btn-outline-primary">Edit</a>
+              <form action="/projects/<%= p.id %>/toggle" method="POST" class="d-inline">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="btn btn-sm <%= p.status === 'active' ? 'btn-outline-warning' : 'btn-outline-success' %>">
+                  <%= p.status === 'active' ? 'Deactivate' : 'Activate' %>
+                </button>
+              </form>
+            </td>
+          </tr>
+        <% }); %>
+        <% if (!projects.length) { %><tr><td colspan="6" class="text-center text-muted py-4">No projects yet.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</div>

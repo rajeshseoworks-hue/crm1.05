@@ -1,0 +1,128 @@
+const express = require('express');
+const session = require('express-session');
+const flash = require('connect-flash');
+const methodOverride = require('method-override');
+const path = require('path');
+const csrf = require('csurf');
+const ejs = require('ejs');
+const fs = require('fs');
+
+const authRoutes = require('./routes/auth');
+const dashboardRoutes = require('./routes/dashboard');
+const leadsRoutes = require('./routes/leads');
+const projectsRoutes = require('./routes/projects');
+const usersRoutes = require('./routes/users');
+const reportsRoutes = require('./routes/reports');
+const customFieldsRoutes = require('./routes/customFields');
+const profileRoutes = require('./routes/profile');
+
+const app = express();
+
+app.set('view engine', 'ejs');
+app.set('views', path.join(__dirname, 'views'));
+
+// Custom render that wraps content in layout (skip for auth views)
+const layoutPath = path.join(__dirname, 'views', 'layouts', 'main.ejs');
+const _render = express.response.render;
+app.use((req, res, next) => {
+  const originalRender = res.render.bind(res);
+  res.render = function(view, data, cb) {
+    const viewData = Object.assign({}, res.locals, data || {});
+    // Auth views render standalone (no layout)
+    if (view.startsWith('auth/') || view === 'error') {
+      return originalRender(view, viewData, cb);
+    }
+    // Render inner view first, then wrap in layout
+    const viewFile = path.join(__dirname, 'views', view + '.ejs');
+    ejs.renderFile(viewFile, viewData, {}, (err, body) => {
+      if (err) {
+        console.error('View error:', err);
+        return res.status(500).send('Render error: ' + err.message);
+      }
+      ejs.renderFile(layoutPath, Object.assign({}, viewData, { body }), {}, (err2, html) => {
+        if (err2) {
+          console.error('Layout error:', err2);
+          return res.status(500).send('Layout error: ' + err2.message);
+        }
+        if (cb) return cb(null, html);
+        res.send(html);
+      });
+    });
+  };
+  next();
+});
+
+app.use(express.static(path.join(__dirname, '..', 'public')));
+app.use(express.urlencoded({ extended: true }));
+app.use(express.json());
+app.use(methodOverride('_method'));
+
+app.set('trust proxy', 1);
+app.use(session({
+  secret: process.env.SESSION_SECRET || 'fallback-secret-change-in-production',
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    secure: process.env.NODE_ENV === 'production',
+    httpOnly: true,
+    maxAge: 8 * 60 * 60 * 1000,
+    sameSite: 'lax'
+  }
+}));
+
+app.use(flash());
+
+app.use((req, res, next) => {
+  res.locals.user = req.session.user || null;
+  res.locals.success = req.flash('success');
+  res.locals.error = req.flash('error');
+  next();
+});
+
+app.use('/auth', authRoutes);
+
+app.use((req, res, next) => {
+  const publicPaths = ['/auth/login', '/auth/logout', '/'];
+  if (!req.session.user && !publicPaths.includes(req.path)) {
+    req.flash('error', 'Please log in to access this page.');
+    return res.redirect('/auth/login');
+  }
+  next();
+});
+
+app.get('/', (req, res) => {
+  if (req.session.user) return res.redirect('/dashboard');
+  res.redirect('/auth/login');
+});
+
+const csrfProtection = csrf();
+
+app.use((req, res, next) => {
+  csrfProtection(req, res, (err) => {
+    if (err && err.code === 'EBADCSRFTOKEN') {
+      req.flash('error', 'Invalid form submission. Please try again.');
+      return res.redirect('back');
+    }
+    if (!err) res.locals.csrfToken = req.csrfToken ? req.csrfToken() : '';
+    next(err && err.code !== 'EBADCSRFTOKEN' ? err : undefined);
+  });
+});
+
+app.use('/dashboard', dashboardRoutes);
+app.use('/leads', leadsRoutes);
+app.use('/projects', projectsRoutes);
+app.use('/users', usersRoutes);
+app.use('/reports', reportsRoutes);
+app.use('/custom-fields', customFieldsRoutes);
+app.use('/profile', profileRoutes);
+
+app.use((req, res) => {
+  res.status(404).render('error', { title: 'Page Not Found', message: 'The page you requested does not exist.', code: 404 });
+});
+
+app.use((err, req, res, next) => {
+  console.error(err.stack);
+  res.status(500).render('error', { title: 'Server Error', message: 'Something went wrong. Please try again.', code: 500 });
+});
+
+module.exports = app;

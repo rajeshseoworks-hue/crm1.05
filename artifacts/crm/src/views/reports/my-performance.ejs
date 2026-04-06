@@ -1,0 +1,28 @@
+<div class="mb-3 d-flex gap-2 align-items-center">
+  <a href="?period=today" class="btn btn-sm <%= period==='today'?'btn-primary':'btn-outline-secondary' %>">Today</a>
+  <a href="?period=week" class="btn btn-sm <%= period==='week'?'btn-primary':'btn-outline-secondary' %>">This Week</a>
+  <a href="?period=month" class="btn btn-sm <%= period==='month'?'btn-primary':'btn-outline-secondary' %>">This Month</a>
+  <span class="text-muted small">(<%= dateFrom %> to <%= dateTo %>)</span>
+</div>
+
+<div class="row g-3">
+  <% const metricsList = [
+    { key:'freshAssigned', label:'Fresh Leads Assigned', icon:'bi-person-plus', color:'#0d6efd' },
+    { key:'freshActedOn', label:'Fresh Leads Called/Acted', icon:'bi-telephone-forward', color:'#6610f2' },
+    { key:'oldFollowups', label:'Old Follow-ups Done', icon:'bi-arrow-repeat', color:'#fd7e14' },
+    { key:'interested', label:'Interested', icon:'bi-hand-thumbs-up', color:'#198754' },
+    { key:'notInterested', label:'Not Interested', icon:'bi-hand-thumbs-down', color:'#dc3545' },
+    { key:'hotClients', label:'HOT Clients', icon:'bi-fire', color:'#ff6d00' },
+    { key:'visitPlanned', label:'Visits Planned', icon:'bi-geo-alt', color:'#3949ab' },
+    { key:'visitDone', label:'Visits Done', icon:'bi-check-circle', color:'#00695c' },
+    { key:'bookings', label:'Bookings', icon:'bi-trophy', color:'#1b5e20' },
+  ]; %>
+  <% metricsList.forEach(m => { %>
+    <div class="col-sm-6 col-md-4 col-lg-3">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:<%= m.color %>20;color:<%= m.color %>;"><i class="bi <%= m.icon %>"></i></div>
+        <div><div class="stat-value"><%= metrics[m.key] || 0 %></div><div class="stat-label"><%= m.label %></div></div>
+      </div>
+    </div>
+  <% }); %>
+</div>

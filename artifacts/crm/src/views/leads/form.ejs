@@ -1,0 +1,136 @@
+<%
+const statuses = ['New Lead','Contacted','Interested','Not Interested','HOT Client','Visit Planned','Visit Done','Booked'];
+%>
+<div class="row justify-content-center">
+  <div class="col-lg-9">
+    <div class="card">
+      <div class="card-body">
+        <form action="/leads<%= lead ? '/' + lead.id : '' %>" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Full Name <span class="text-danger">*</span></label>
+              <input type="text" name="full_name" class="form-control" value="<%= lead ? lead.full_name : '' %>" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Mobile <span class="text-danger">*</span></label>
+              <input type="tel" name="mobile" class="form-control" value="<%= lead ? lead.mobile : '' %>" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Alternate Mobile</label>
+              <input type="tel" name="alternate_mobile" class="form-control" value="<%= lead ? (lead.alternate_mobile || '') : '' %>">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Project <span class="text-danger">*</span></label>
+              <select name="project_id" id="projectSelect" class="form-select" required onchange="loadCustomFields(this.value)">
+                <option value="">-- Select Project --</option>
+                <% projects.forEach(p => { %><option value="<%= p.id %>" <%= lead && lead.project_id == p.id ? 'selected' : '' %>><%= p.name %></option><% }); %>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Source</label>
+              <select name="source" class="form-select">
+                <option value="">-- Select Source --</option>
+                <% sources.forEach(s => { %><option value="<%= s.name %>" <%= lead && lead.source === s.name ? 'selected' : '' %>><%= s.name %></option><% }); %>
+              </select>
+            </div>
+            <% if (user.role !== 'staff') { %>
+            <div class="col-md-6">
+              <label class="form-label">Assign To</label>
+              <select name="assigned_to" class="form-select">
+                <option value="">-- Unassigned --</option>
+                <% staffList.forEach(s => { %><option value="<%= s.id %>" <%= lead && lead.assigned_to == s.id ? 'selected' : '' %>><%= s.name %></option><% }); %>
+              </select>
+            </div>
+            <% } %>
+            <div class="col-md-6">
+              <label class="form-label">Status</label>
+              <select name="status" class="form-select">
+                <% statuses.forEach(s => { %><option value="<%= s %>" <%= lead && lead.status === s ? 'selected' : (s === 'New Lead' && !lead ? 'selected' : '') %>><%= s %></option><% }); %>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">City</label>
+              <input type="text" name="city" class="form-control" value="<%= lead ? (lead.city || '') : '' %>">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Budget</label>
+              <input type="text" name="budget" class="form-control" value="<%= lead ? (lead.budget || '') : '' %>" placeholder="e.g. 50-80 Lakhs">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Next Follow-up Date</label>
+              <input type="date" name="next_followup_date" class="form-control" value="<%= lead && lead.next_followup_date ? String(lead.next_followup_date).slice(0,10) : '' %>">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Next Follow-up Time</label>
+              <input type="time" name="next_followup_time" class="form-control" value="<%= lead ? (lead.next_followup_time || '') : '' %>">
+            </div>
+            <div class="col-12">
+              <label class="form-label">Remark / Notes</label>
+              <textarea name="last_remark" class="form-control" rows="3"><%= lead ? (lead.last_remark || '') : '' %></textarea>
+            </div>
+
+            <% if (customFields && customFields.length) { %>
+            <div class="col-12">
+              <hr><h6 class="fw-semibold text-primary">Project-Specific Fields</h6>
+              <div class="row g-3">
+                <% customFields.forEach(cf => { %>
+                  <div class="col-md-6">
+                    <label class="form-label"><%= cf.field_label %></label>
+                    <% const val = customValues ? (customValues[cf.id] || '') : ''; %>
+                    <% if (cf.field_type === 'textarea') { %>
+                      <textarea name="cf_<%= cf.id %>" class="form-control" rows="2"><%= val %></textarea>
+                    <% } else if (cf.field_type === 'select' && cf.options) { %>
+                      <select name="cf_<%= cf.id %>" class="form-select">
+                        <option value="">-- Select --</option>
+                        <% cf.options.split(',').forEach(o => { o=o.trim(); %><option value="<%= o %>" <%= val === o ? 'selected' : '' %>><%= o %></option><% }); %>
+                      </select>
+                    <% } else { %>
+                      <input type="<%= cf.field_type === 'number' ? 'number' : 'text' %>" name="cf_<%= cf.id %>" class="form-control" value="<%= val %>">
+                    <% } %>
+                  </div>
+                <% }); %>
+              </div>
+            </div>
+            <% } else if (!lead) { %>
+              <div class="col-12" id="dynamicFields"></div>
+            <% } %>
+          </div>
+
+          <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i> <%= lead ? 'Update Lead' : 'Create Lead' %></button>
+            <a href="/leads<%= lead ? '/' + lead.id : '' %>" class="btn btn-outline-secondary">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function loadCustomFields(projectId) {
+  if (!projectId) { document.getElementById('dynamicFields') && (document.getElementById('dynamicFields').innerHTML = ''); return; }
+  fetch('/leads/custom-fields/' + projectId)
+    .then(r => r.json())
+    .then(fields => {
+      const container = document.getElementById('dynamicFields');
+      if (!container || !fields.length) return;
+      let html = '<hr><h6 class="fw-semibold text-primary">Project-Specific Fields</h6><div class="row g-3">';
+      fields.forEach(cf => {
+        html += '<div class="col-md-6"><label class="form-label">' + cf.field_label + '</label>';
+        if (cf.field_type === 'textarea') {
+          html += '<textarea name="cf_' + cf.id + '" class="form-control" rows="2"></textarea>';
+        } else if (cf.field_type === 'select' && cf.options) {
+          html += '<select name="cf_' + cf.id + '" class="form-select"><option value="">-- Select --</option>';
+          cf.options.split(',').forEach(o => { o=o.trim(); html += '<option value="'+o+'">'+o+'</option>'; });
+          html += '</select>';
+        } else {
+          html += '<input type="' + (cf.field_type==='number'?'number':'text') + '" name="cf_' + cf.id + '" class="form-control">';
+        }
+        html += '</div>';
+      });
+      html += '</div>';
+      container.innerHTML = html;
+    });
+}
+</script>

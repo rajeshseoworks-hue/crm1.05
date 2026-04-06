@@ -1,0 +1,38 @@
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <div class="card mb-3">
+      <div class="card-header fw-semibold">My Profile</div>
+      <div class="card-body">
+        <div class="row g-2">
+          <div class="col-sm-6"><small class="text-muted">Name</small><div class="fw-semibold"><%= profile.name %></div></div>
+          <div class="col-sm-6"><small class="text-muted">Email</small><div><%= profile.email %></div></div>
+          <div class="col-sm-6"><small class="text-muted">Phone</small><div><%= profile.phone || '—' %></div></div>
+          <div class="col-sm-6"><small class="text-muted">Role</small><div><span class="badge bg-primary"><%= profile.role %></span></div></div>
+          <div class="col-sm-6"><small class="text-muted">Status</small><div><span class="badge <%= profile.status==='active'?'bg-success':'bg-secondary' %>"><%= profile.status %></span></div></div>
+          <div class="col-sm-6"><small class="text-muted">Member Since</small><div><small><%= profile.created_at ? String(profile.created_at).slice(0,10) : '' %></small></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header fw-semibold">Change Password</div>
+      <div class="card-body">
+        <form action="/profile/change-password" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="mb-3">
+            <label class="form-label">Current Password</label>
+            <input type="password" name="current_password" class="form-control" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">New Password</label>
+            <input type="password" name="new_password" class="form-control" required minlength="6">
+          </div>
+          <div class="mb-4">
+            <label class="form-label">Confirm New Password</label>
+            <input type="password" name="confirm_password" class="form-control" required minlength="6">
+          </div>
+          <button type="submit" class="btn btn-primary">Change Password</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>

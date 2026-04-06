@@ -1,0 +1,392 @@
+const express = require('express');
+const router = express.Router();
+const { requireAuth } = require('../middleware/auth');
+const { query, queryOne, execute } = require('../db/connection');
+
+function buildLeadScope(user) {
+  if (user.role === 'admin') return { where: '1=1', params: [] };
+  if (user.role === 'manager') return { where: 'l.project_id = ?', params: [user.project_id] };
+  return { where: 'l.assigned_to = ?', params: [user.id] };
+}
+
+// AJAX endpoint to get custom fields for a project
+router.get('/custom-fields/:projectId', requireAuth, async (req, res) => {
+  try {
+    const fields = await query(
+      'SELECT id, field_label, field_name, field_type, options FROM lead_custom_fields WHERE project_id = ? AND status = \'active\' ORDER BY sort_order, id',
+      [req.params.projectId]
+    );
+    res.json(fields);
+  } catch (err) {
+    res.json([]);
+  }
+});
+
+router.get('/', requireAuth, async (req, res) => {
+  const user = req.session.user;
+  const { status, project_id, assigned_to, manager_id, source, date_from, date_to, followup_type, search, page } = req.query;
+  const scope = buildLeadScope(user);
+  const conditions = [scope.where];
+  const params = [...scope.params];
+
+  if (status) { conditions.push('l.status = ?'); params.push(status); }
+  if (project_id && user.role === 'admin') { conditions.push('l.project_id = ?'); params.push(project_id); }
+  if (assigned_to && user.role !== 'staff') { conditions.push('l.assigned_to = ?'); params.push(assigned_to); }
+  if (manager_id && user.role === 'admin') {
+    conditions.push('l.project_id IN (SELECT id FROM projects WHERE manager_id = ?)');
+    params.push(manager_id);
+  }
+  if (source) { conditions.push('l.source = ?'); params.push(source); }
+  if (date_from) { conditions.push('DATE(l.created_at) >= ?'); params.push(date_from); }
+  if (date_to) { conditions.push('DATE(l.created_at) <= ?'); params.push(date_to); }
+  if (search) {
+    conditions.push('(l.full_name LIKE ? OR l.mobile LIKE ?)');
+    params.push(`%${search}%`, `%${search}%`);
+  }
+
+  const today = new Date().toISOString().split('T')[0];
+  const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+  if (followup_type === 'today') { conditions.push('DATE(l.next_followup_date) = ?'); params.push(today); }
+  else if (followup_type === 'due') { conditions.push('l.next_followup_date < ? AND l.next_followup_date IS NOT NULL'); params.push(today); }
+  else if (followup_type === 'tomorrow') { conditions.push('DATE(l.next_followup_date) = ?'); params.push(tomorrow); }
+  else if (followup_type === 'old') { conditions.push('l.next_followup_date < DATE_SUB(?, INTERVAL 7 DAY) AND l.next_followup_date IS NOT NULL'); params.push(today); }
+  else if (followup_type === 'none') { conditions.push('l.next_followup_date IS NULL'); }
+
+  const whereStr = conditions.join(' AND ');
+  const pageNum = Math.max(1, parseInt(page) || 1);
+  const limit = 25;
+  const offset = (pageNum - 1) * limit;
+
+  try {
+    const countRow = await query(`SELECT COUNT(*) as cnt FROM leads l WHERE ${whereStr}`, params);
+    const total = parseInt(countRow[0].cnt);
+    const totalPages = Math.ceil(total / limit);
+
+    const leads = await query(`
+      SELECT l.id, l.full_name, l.mobile, l.status, l.source, l.next_followup_date, l.created_at,
+             l.last_remark, p.name as project_name, u.name as assigned_name
+      FROM leads l
+      LEFT JOIN projects p ON l.project_id = p.id
+      LEFT JOIN users u ON l.assigned_to = u.id
+      WHERE ${whereStr}
+      ORDER BY l.created_at DESC
+      LIMIT ? OFFSET ?
+    `, [...params, limit, offset]);
+
+    const projects = user.role === 'admin' ? await query("SELECT id, name FROM projects ORDER BY name") : [];
+    const staffList = user.role !== 'staff' ? await query(
+      user.role === 'admin'
+        ? "SELECT id, name FROM users WHERE role = 'staff' AND status = 'active' ORDER BY name"
+        : "SELECT id, name FROM users WHERE role = 'staff' AND manager_id = ? AND status = 'active' ORDER BY name",
+      user.role === 'manager' ? [user.id] : []
+    ) : [];
+    const managers = user.role === 'admin' ? await query("SELECT id, name FROM users WHERE role = 'manager' AND status = 'active' ORDER BY name") : [];
+    const sources = await query("SELECT name FROM lead_sources ORDER BY name");
+    const statuses = ['New Lead', 'Contacted', 'Interested', 'Not Interested', 'HOT Client', 'Visit Planned', 'Visit Done', 'Booked'];
+
+    res.render('leads/index', {
+      title: 'Leads',
+      leads,
+      projects,
+      staffList,
+      managers,
+      sources,
+      statuses,
+      filters: { status, project_id, assigned_to, manager_id, source, date_from, date_to, followup_type, search },
+      pagination: { page: pageNum, totalPages, total, limit }
+    });
+  } catch (err) {
+    console.error('Leads list error:', err);
+    req.flash('error', 'Failed to load leads.');
+    res.redirect('/dashboard');
+  }
+});
+
+router.get('/new', requireAuth, async (req, res) => {
+  const user = req.session.user;
+  const projects = user.role === 'admin'
+    ? await query("SELECT id, name FROM projects WHERE status='active' ORDER BY name")
+    : await query("SELECT id, name FROM projects WHERE id = ? AND status='active'", [user.project_id]);
+  const staffList = user.role !== 'staff'
+    ? await query(
+        user.role === 'admin'
+          ? "SELECT id, name FROM users WHERE role='staff' AND status='active' ORDER BY name"
+          : "SELECT id, name FROM users WHERE role='staff' AND manager_id=? AND status='active' ORDER BY name",
+        user.role === 'manager' ? [user.id] : []
+      )
+    : [];
+  const sources = await query("SELECT name FROM lead_sources ORDER BY name");
+  res.render('leads/form', { title: 'New Lead', lead: null, customFields: [], customValues: {}, projects, staffList, sources });
+});
+
+router.post('/', requireAuth, async (req, res) => {
+  const user = req.session.user;
+  const { full_name, mobile, alternate_mobile, project_id, source, assigned_to, status, next_followup_date, next_followup_time, last_remark, city, budget } = req.body;
+  if (!full_name || !mobile || !project_id) {
+    req.flash('error', 'Name, mobile, and project are required.');
+    return res.redirect('/leads/new');
+  }
+  try {
+    const assignedTo = user.role === 'staff' ? user.id : (assigned_to || null);
+    const [result] = await execute(
+      'INSERT INTO leads (full_name, mobile, alternate_mobile, project_id, source, assigned_to, status, next_followup_date, next_followup_time, last_remark, city, budget) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+      [full_name.trim(), mobile.trim(), alternate_mobile || null, project_id, source || null, assignedTo, status || 'New Lead', next_followup_date || null, next_followup_time || null, last_remark || null, city || null, budget || null]
+    );
+    const leadId = result.insertId;
+    await logActivity(leadId, user.id, 'Lead Created', `Lead created by ${user.name}`);
+    if (assignedTo) await logActivity(leadId, user.id, 'Assigned', `Assigned to staff ID ${assignedTo}`);
+
+    const customFields = await query("SELECT id FROM lead_custom_fields WHERE project_id = ? AND status = 'active'", [project_id]);
+    for (const cf of customFields) {
+      const val = req.body[`cf_${cf.id}`];
+      if (val !== undefined && val !== '') {
+        await execute(
+          'INSERT INTO lead_custom_field_values (lead_id, field_id, value) VALUES (?,?,?) ON DUPLICATE KEY UPDATE value=?',
+          [leadId, cf.id, val, val]
+        );
+      }
+    }
+
+    req.flash('success', 'Lead created successfully.');
+    res.redirect(`/leads/${leadId}`);
+  } catch (err) {
+    console.error('Create lead error:', err);
+    req.flash('error', 'Failed to create lead.');
+    res.redirect('/leads/new');
+  }
+});
+
+router.get('/:id', requireAuth, async (req, res) => {
+  const user = req.session.user;
+  try {
+    const lead = await queryOne(`
+      SELECT l.*, p.name as project_name, u.name as assigned_name
+      FROM leads l
+      LEFT JOIN projects p ON l.project_id = p.id
+      LEFT JOIN users u ON l.assigned_to = u.id
+      WHERE l.id = ?
+    `, [req.params.id]);
+    if (!lead) { req.flash('error', 'Lead not found.'); return res.redirect('/leads'); }
+
+    if (user.role === 'staff' && lead.assigned_to !== user.id) {
+      req.flash('error', 'Access denied.'); return res.redirect('/leads');
+    }
+    if (user.role === 'manager' && lead.project_id !== user.project_id) {
+      req.flash('error', 'Access denied.'); return res.redirect('/leads');
+    }
+
+    const customFields = await query("SELECT * FROM lead_custom_fields WHERE project_id = ? AND status = 'active' ORDER BY sort_order, id", [lead.project_id]);
+    const cfValues = await query('SELECT field_id, value FROM lead_custom_field_values WHERE lead_id = ?', [lead.id]);
+    const cfMap = {};
+    for (const v of cfValues) cfMap[v.field_id] = v.value;
+
+    const visit = await queryOne('SELECT * FROM lead_visits WHERE lead_id = ? ORDER BY id DESC LIMIT 1', [lead.id]);
+    const timeline = await query('SELECT l.*, u.name as actor_name FROM lead_activity_logs l LEFT JOIN users u ON l.user_id = u.id WHERE l.lead_id = ? ORDER BY l.created_at DESC', [lead.id]);
+
+    const staffList = user.role !== 'staff' ? await query(
+      user.role === 'admin'
+        ? "SELECT id, name FROM users WHERE role = 'staff' AND status = 'active' ORDER BY name"
+        : "SELECT id, name FROM users WHERE role = 'staff' AND manager_id = ? AND status = 'active' ORDER BY name",
+      user.role === 'manager' ? [user.id] : []
+    ) : [];
+
+    res.render('leads/detail', { title: `Lead: ${lead.full_name}`, lead, customFields, cfMap, visit, timeline, staffList });
+  } catch (err) {
+    console.error('Lead detail error:', err);
+    req.flash('error', 'Failed to load lead.');
+    res.redirect('/leads');
+  }
+});
+
+router.get('/:id/edit', requireAuth, async (req, res) => {
+  const user = req.session.user;
+  try {
+    const lead = await queryOne('SELECT * FROM leads WHERE id = ?', [req.params.id]);
+    if (!lead) { req.flash('error', 'Lead not found.'); return res.redirect('/leads'); }
+    if (user.role === 'staff' && lead.assigned_to !== user.id) {
+      req.flash('error', 'Access denied.'); return res.redirect('/leads');
+    }
+    if (user.role === 'manager' && lead.project_id !== user.project_id) {
+      req.flash('error', 'Access denied.'); return res.redirect('/leads');
+    }
+
+    const projects = user.role === 'admin'
+      ? await query("SELECT id, name FROM projects WHERE status='active' ORDER BY name")
+      : await query("SELECT id, name FROM projects WHERE id = ?", [lead.project_id]);
+    const staffList = user.role !== 'staff' ? await query(
+      user.role === 'admin'
+        ? "SELECT id, name FROM users WHERE role='staff' AND status='active' ORDER BY name"
+        : "SELECT id, name FROM users WHERE role='staff' AND manager_id=? AND status='active' ORDER BY name",
+      user.role === 'manager' ? [user.id] : []
+    ) : [];
+    const sources = await query("SELECT name FROM lead_sources ORDER BY name");
+    const customFields = await query("SELECT * FROM lead_custom_fields WHERE project_id = ? AND status = 'active' ORDER BY sort_order, id", [lead.project_id]);
+    const cfValues = await query('SELECT field_id, value FROM lead_custom_field_values WHERE lead_id = ?', [lead.id]);
+    const customValues = {};
+    for (const v of cfValues) customValues[v.field_id] = v.value;
+
+    res.render('leads/form', { title: 'Edit Lead', lead, customFields, customValues, projects, staffList, sources });
+  } catch (err) {
+    console.error('Lead edit error:', err);
+    req.flash('error', 'Failed to load lead.');
+    res.redirect('/leads');
+  }
+});
+
+router.post('/:id', requireAuth, async (req, res) => {
+  const user = req.session.user;
+  const leadId = req.params.id;
+  try {
+    const lead = await queryOne('SELECT * FROM leads WHERE id = ?', [leadId]);
+    if (!lead) { req.flash('error', 'Lead not found.'); return res.redirect('/leads'); }
+    if (user.role === 'staff' && lead.assigned_to !== user.id) {
+      req.flash('error', 'Access denied.'); return res.redirect('/leads');
+    }
+    if (user.role === 'manager' && lead.project_id !== user.project_id) {
+      req.flash('error', 'Access denied.'); return res.redirect('/leads');
+    }
+
+    const { full_name, mobile, alternate_mobile, project_id, source, assigned_to, status, next_followup_date, next_followup_time, last_remark, city, budget } = req.body;
+    const assignedTo = user.role === 'staff' ? lead.assigned_to : (assigned_to || null);
+    const projId = user.role === 'staff' ? lead.project_id : (project_id || lead.project_id);
+
+    await execute(
+      'UPDATE leads SET full_name=?,mobile=?,alternate_mobile=?,project_id=?,source=?,assigned_to=?,status=?,next_followup_date=?,next_followup_time=?,last_remark=?,city=?,budget=?,updated_at=NOW() WHERE id=?',
+      [full_name, mobile, alternate_mobile || null, projId, source || null, assignedTo, status || lead.status, next_followup_date || null, next_followup_time || null, last_remark || null, city || null, budget || null, leadId]
+    );
+
+    if (status && status !== lead.status) {
+      await logActivity(leadId, user.id, 'Status Changed', `Status: "${lead.status}" → "${status}"`);
+    }
+    if (last_remark && last_remark !== lead.last_remark) {
+      await logActivity(leadId, user.id, 'Remark Added', last_remark);
+    }
+    const oldDate = lead.next_followup_date ? String(lead.next_followup_date).slice(0,10) : null;
+    if (next_followup_date && next_followup_date !== oldDate) {
+      await logActivity(leadId, user.id, 'Follow-up Set', `Next follow-up: ${next_followup_date} ${next_followup_time || ''}`);
+    }
+
+    const customFields = await query("SELECT id FROM lead_custom_fields WHERE project_id = ? AND status = 'active'", [projId]);
+    for (const cf of customFields) {
+      const val = req.body[`cf_${cf.id}`];
+      if (val !== undefined) {
+        await execute(
+          'INSERT INTO lead_custom_field_values (lead_id, field_id, value) VALUES (?,?,?) ON DUPLICATE KEY UPDATE value=?',
+          [leadId, cf.id, val, val]
+        );
+      }
+    }
+
+    req.flash('success', 'Lead updated.');
+    res.redirect(`/leads/${leadId}`);
+  } catch (err) {
+    console.error('Lead update error:', err);
+    req.flash('error', 'Failed to update lead.');
+    res.redirect(`/leads/${leadId}/edit`);
+  }
+});
+
+router.post('/:id/remark', requireAuth, async (req, res) => {
+  const user = req.session.user;
+  const leadId = req.params.id;
+  const { remark } = req.body;
+  if (!remark) { req.flash('error', 'Remark cannot be empty.'); return res.redirect(`/leads/${leadId}`); }
+  try {
+    await execute('UPDATE leads SET last_remark = ?, updated_at = NOW() WHERE id = ?', [remark, leadId]);
+    await logActivity(leadId, user.id, 'Remark Added', remark);
+    req.flash('success', 'Remark added.');
+  } catch (err) {
+    console.error(err);
+    req.flash('error', 'Failed to add remark.');
+  }
+  res.redirect(`/leads/${leadId}`);
+});
+
+router.post('/:id/followup', requireAuth, async (req, res) => {
+  const user = req.session.user;
+  const leadId = req.params.id;
+  const { next_followup_date, next_followup_time, remark } = req.body;
+  if (!next_followup_date) { req.flash('error', 'Follow-up date required.'); return res.redirect(`/leads/${leadId}`); }
+  try {
+    if (remark) {
+      await execute('UPDATE leads SET next_followup_date=?, next_followup_time=?, last_remark=?, updated_at=NOW() WHERE id=?',
+        [next_followup_date, next_followup_time || null, remark, leadId]);
+    } else {
+      await execute('UPDATE leads SET next_followup_date=?, next_followup_time=?, updated_at=NOW() WHERE id=?',
+        [next_followup_date, next_followup_time || null, leadId]);
+    }
+    await logActivity(leadId, user.id, 'Follow-up Set', `Next follow-up: ${next_followup_date} ${next_followup_time || ''}${remark ? ' — ' + remark : ''}`);
+    req.flash('success', 'Follow-up updated.');
+  } catch (err) {
+    console.error(err);
+    req.flash('error', 'Failed to update follow-up.');
+  }
+  res.redirect(`/leads/${leadId}`);
+});
+
+router.post('/:id/visit', requireAuth, async (req, res) => {
+  const user = req.session.user;
+  const leadId = req.params.id;
+  const { visit_date, visit_time, visit_status, visit_owner, visited_by, visit_feedback } = req.body;
+  try {
+    const existing = await queryOne('SELECT id FROM lead_visits WHERE lead_id = ?', [leadId]);
+    if (existing) {
+      await execute(
+        'UPDATE lead_visits SET visit_date=?,visit_time=?,visit_status=?,visit_owner=?,visited_by=?,visit_feedback=?,updated_at=NOW() WHERE lead_id=?',
+        [visit_date || null, visit_time || null, visit_status || 'Planned', visit_owner || null, visited_by || null, visit_feedback || null, leadId]
+      );
+    } else {
+      await execute(
+        'INSERT INTO lead_visits (lead_id, visit_date, visit_time, visit_status, visit_owner, visited_by, visit_feedback) VALUES (?,?,?,?,?,?,?)',
+        [leadId, visit_date || null, visit_time || null, visit_status || 'Planned', visit_owner || null, visited_by || null, visit_feedback || null]
+      );
+    }
+    const newStatus = visit_status === 'Done' ? 'Visit Done' : 'Visit Planned';
+    await execute('UPDATE leads SET status = ?, updated_at = NOW() WHERE id = ?', [newStatus, leadId]);
+    await logActivity(leadId, user.id, `Visit ${visit_status || 'Planned'}`, `Visit: ${visit_date || 'TBD'}${visit_feedback ? ' — ' + visit_feedback : ''}`);
+    req.flash('success', 'Visit updated.');
+  } catch (err) {
+    console.error(err);
+    req.flash('error', 'Failed to update visit.');
+  }
+  res.redirect(`/leads/${leadId}`);
+});
+
+router.post('/:id/assign', requireAuth, async (req, res) => {
+  const user = req.session.user;
+  const leadId = req.params.id;
+  const { assigned_to } = req.body;
+  try {
+    const lead = await queryOne('SELECT * FROM leads WHERE id = ?', [leadId]);
+    if (!lead) { req.flash('error', 'Lead not found.'); return res.redirect('/leads'); }
+    if (user.role === 'staff') { req.flash('error', 'Access denied.'); return res.redirect(`/leads/${leadId}`); }
+    if (user.role === 'manager' && lead.project_id !== user.project_id) {
+      req.flash('error', 'Access denied.'); return res.redirect('/leads');
+    }
+    if (user.role === 'manager' && assigned_to) {
+      const staffCheck = await queryOne('SELECT id FROM users WHERE id = ? AND manager_id = ?', [assigned_to, user.id]);
+      if (!staffCheck) { req.flash('error', 'Can only assign to your own team.'); return res.redirect(`/leads/${leadId}`); }
+    }
+    const assignedUser = assigned_to ? await queryOne('SELECT name FROM users WHERE id = ?', [assigned_to]) : null;
+    await execute('UPDATE leads SET assigned_to = ?, updated_at = NOW() WHERE id = ?', [assigned_to || null, leadId]);
+    await logActivity(leadId, user.id, 'Reassigned', `Lead reassigned to ${assignedUser ? assignedUser.name : 'Unassigned'}`);
+    req.flash('success', 'Lead reassigned.');
+  } catch (err) {
+    console.error(err);
+    req.flash('error', 'Failed to reassign lead.');
+  }
+  res.redirect(`/leads/${leadId}`);
+});
+
+async function logActivity(leadId, userId, action, description) {
+  try {
+    await execute(
+      'INSERT INTO lead_activity_logs (lead_id, user_id, action, description) VALUES (?,?,?,?)',
+      [leadId, userId, action, description]
+    );
+  } catch (err) {
+    console.error('Activity log error:', err);
+  }
+}
+
+module.exports = router;

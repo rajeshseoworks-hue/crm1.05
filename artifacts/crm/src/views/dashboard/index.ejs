@@ -1,0 +1,85 @@
+<%
+const statusClasses = {
+  'New Lead': 'badge-status-new', 'Contacted': 'badge-status-contacted',
+  'Interested': 'badge-status-interested', 'Not Interested': 'badge-status-not-interested',
+  'HOT Client': 'badge-status-hot', 'Visit Planned': 'badge-status-visit-planned',
+  'Visit Done': 'badge-status-visit-done', 'Booked': 'badge-status-booked'
+};
+function sBadge(s) { return '<span class="badge ' + (statusClasses[s]||'bg-secondary') + '">' + s + '</span>'; }
+const todayStr = new Date().toISOString().split('T')[0];
+%>
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-lg-3">
+    <a href="/leads?status=New+Lead" class="text-decoration-none">
+      <div class="stat-card"><div class="stat-icon" style="background:#e8f4fd;color:#0d6efd;"><i class="bi bi-person-plus"></i></div>
+        <div><div class="stat-value"><%= stats.newLeads || 0 %></div><div class="stat-label">New Leads</div></div></div>
+    </a>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <a href="/leads?followup_type=today" class="text-decoration-none">
+      <div class="stat-card"><div class="stat-icon" style="background:#fff3e0;color:#e65100;"><i class="bi bi-calendar-check"></i></div>
+        <div><div class="stat-value"><%= stats.todayFollowup || 0 %></div><div class="stat-label">Today's Follow-up</div></div></div>
+    </a>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <a href="/leads?followup_type=due" class="text-decoration-none">
+      <div class="stat-card"><div class="stat-icon" style="background:#fce4ec;color:#c62828;"><i class="bi bi-exclamation-circle"></i></div>
+        <div><div class="stat-value"><%= stats.dueFollowup || 0 %></div><div class="stat-label">Due Follow-up</div></div></div>
+    </a>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <a href="/leads?status=HOT+Client" class="text-decoration-none">
+      <div class="stat-card"><div class="stat-icon" style="background:#fff3e0;color:#ff6d00;"><i class="bi bi-fire"></i></div>
+        <div><div class="stat-value"><%= stats.hotClients || 0 %></div><div class="stat-label">HOT Clients</div></div></div>
+    </a>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <a href="/leads?status=Visit+Planned" class="text-decoration-none">
+      <div class="stat-card"><div class="stat-icon" style="background:#e8eaf6;color:#3949ab;"><i class="bi bi-geo-alt"></i></div>
+        <div><div class="stat-value"><%= stats.visitProspects || 0 %></div><div class="stat-label">Visit Planned</div></div></div>
+    </a>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <a href="/leads?status=Visit+Done" class="text-decoration-none">
+      <div class="stat-card"><div class="stat-icon" style="background:#e0f2f1;color:#00695c;"><i class="bi bi-check2-circle"></i></div>
+        <div><div class="stat-value"><%= stats.visitDone || 0 %></div><div class="stat-label">Visit Done</div></div></div>
+    </a>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <a href="/leads?status=Booked" class="text-decoration-none">
+      <div class="stat-card"><div class="stat-icon" style="background:#e8f5e9;color:#1b5e20;"><i class="bi bi-trophy"></i></div>
+        <div><div class="stat-value"><%= stats.bookings || 0 %></div><div class="stat-label">Bookings</div></div></div>
+    </a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header d-flex align-items-center justify-content-between">
+    <span class="fw-semibold">Due &amp; Today's Follow-ups</span>
+    <a href="/leads?followup_type=due" class="btn btn-sm btn-outline-secondary">View All</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead class="table-light">
+        <tr><th>Name</th><th>Mobile</th><th>Project</th><th>Assigned</th><th>Status</th><th>Follow-up Date</th><th></th></tr>
+      </thead>
+      <tbody>
+        <% if (dueLeads && dueLeads.length) { %>
+          <% dueLeads.forEach(lead => { const isOverdue = lead.next_followup_date && String(lead.next_followup_date).slice(0,10) < todayStr; %>
+            <tr class="<%= isOverdue ? 'overdue' : '' %>">
+              <td><a href="/leads/<%= lead.id %>" class="fw-semibold text-decoration-none"><%= lead.full_name %></a></td>
+              <td><a href="tel:<%= lead.mobile %>"><%= lead.mobile %></a></td>
+              <td><small><%= lead.project_name %></small></td>
+              <td><small><%= lead.assigned_name || '—' %></small></td>
+              <td><%- sBadge(lead.status) %></td>
+              <td><small class="<%= isOverdue ? 'text-danger fw-semibold' : '' %>"><%= lead.next_followup_date ? String(lead.next_followup_date).slice(0,10) : '—' %> <%= lead.next_followup_time || '' %></small></td>
+              <td><a href="/leads/<%= lead.id %>" class="btn btn-sm btn-outline-primary">View</a></td>
+            </tr>
+          <% }); %>
+        <% } else { %>
+          <tr><td colspan="7" class="text-center text-muted py-4">No due follow-ups. Great work!</td></tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>

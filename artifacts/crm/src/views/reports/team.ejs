@@ -1,0 +1,85 @@
+<div class="mb-3 d-flex gap-2 align-items-center flex-wrap">
+  <% const params = new URLSearchParams(filters); %>
+  <% ['today','week','month'].forEach(p => { params.set('period', p); %>
+    <a href="/reports/team?<%= params.toString() %>" class="btn btn-sm <%= period===p?'btn-primary':'btn-outline-secondary' %>"><%= p==='today'?'Today':p==='week'?'This Week':'This Month' %></a>
+  <% }); %>
+  <span class="text-muted small">(<%= dateFrom %> to <%= dateTo %>)</span>
+</div>
+
+<% if (managers && managers.length) { %>
+<form method="GET" action="/reports/team" class="card card-body py-2 mb-3">
+  <div class="row g-2 align-items-end">
+    <% if (managers.length) { %>
+    <div class="col-sm-4">
+      <label class="form-label mb-1 small">Manager</label>
+      <select name="manager_id" class="form-select form-select-sm">
+        <option value="">All Managers</option>
+        <% managers.forEach(m => { %><option value="<%= m.id %>" <%= filters.manager_id==m.id?'selected':'' %>><%= m.name %></option><% }); %>
+      </select>
+    </div>
+    <% } %>
+    <div class="col-sm-4">
+      <label class="form-label mb-1 small">Staff</label>
+      <select name="staff_id" class="form-select form-select-sm">
+        <option value="">All Staff</option>
+        <% staffList.forEach(s => { %><option value="<%= s.id %>" <%= filters.staff_id==s.id?'selected':'' %>><%= s.name %></option><% }); %>
+      </select>
+    </div>
+    <input type="hidden" name="period" value="<%= period %>">
+    <div class="col-sm-auto"><button type="submit" class="btn btn-sm btn-primary">Filter</button></div>
+  </div>
+</form>
+<% } %>
+
+<div class="card mb-3">
+  <div class="card-header fw-semibold">Team Summary</div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0" style="font-size:.83rem;">
+      <thead class="table-light">
+        <tr>
+          <th>Staff</th><th>Fresh Assigned</th><th>Acted On</th><th>Follow-ups</th>
+          <th>Interested</th><th>Not Int.</th><th>HOT</th><th>Visits Planned</th><th>Visits Done</th><th>Bookings</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% teamMetrics.forEach(s => { %>
+          <tr>
+            <td class="fw-semibold"><a href="/reports/team?staff_id=<%= s.id %>&period=<%= period %>"><%= s.name %></a></td>
+            <td><%= s.freshAssigned %></td><td><%= s.freshActedOn %></td><td><%= s.oldFollowups %></td>
+            <td><%= s.interested %></td><td><%= s.notInterested %></td><td><%= s.hotClients %></td>
+            <td><%= s.visitPlanned %></td><td><%= s.visitDone %></td><td><%= s.bookings %></td>
+          </tr>
+        <% }); %>
+        <% if (!teamMetrics.length) { %><tr><td colspan="10" class="text-center text-muted py-3">No staff found.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<% if (selectedStaff && selectedStaffMetrics) { %>
+<div class="card">
+  <div class="card-header fw-semibold">Detail: <%= selectedStaff.name %></div>
+  <div class="card-body">
+    <div class="row g-3">
+      <% const metricsList = [
+        { key:'freshAssigned', label:'Fresh Leads Assigned' },
+        { key:'freshActedOn', label:'Fresh Leads Acted On' },
+        { key:'oldFollowups', label:'Old Follow-ups Done' },
+        { key:'interested', label:'Interested' },
+        { key:'notInterested', label:'Not Interested' },
+        { key:'hotClients', label:'HOT Clients' },
+        { key:'visitPlanned', label:'Visits Planned' },
+        { key:'visitDone', label:'Visits Done' },
+        { key:'bookings', label:'Bookings' },
+      ]; %>
+      <% metricsList.forEach(m => { %>
+        <div class="col-sm-4 col-md-3">
+          <div class="stat-card py-2">
+            <div><div class="stat-value"><%= selectedStaffMetrics[m.key] || 0 %></div><div class="stat-label"><%= m.label %></div></div>
+          </div>
+        </div>
+      <% }); %>
+    </div>
+  </div>
+</div>
+<% } %>

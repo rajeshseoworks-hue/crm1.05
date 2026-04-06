@@ -1,0 +1,13 @@
+<%
+const statusClasses = {
+  'New Lead': 'badge-status-new',
+  'Contacted': 'badge-status-contacted',
+  'Interested': 'badge-status-interested',
+  'Not Interested': 'badge-status-not-interested',
+  'HOT Client': 'badge-status-hot',
+  'Visit Planned': 'badge-status-visit-planned',
+  'Visit Done': 'badge-status-visit-done',
+  'Booked': 'badge-status-booked'
+};
+const badgeClass = statusClasses[statusVal] || 'bg-secondary';
+%><span class="badge <%= badgeClass %>"><%= statusVal %></span>

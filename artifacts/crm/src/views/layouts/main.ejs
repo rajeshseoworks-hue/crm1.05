@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> - Real Estate CRM</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    body { font-size: 0.9rem; background: #f4f6f9; }
+    .sidebar { width: 220px; min-height: 100vh; background: #1a2535; position: fixed; top: 0; left: 0; z-index: 100; display: flex; flex-direction: column; }
+    .sidebar-brand { padding: 1rem 1.25rem; background: #111d2e; color: #fff; font-weight: 700; font-size: 1rem; border-bottom: 1px solid #2d3f56; }
+    .sidebar-brand small { display: block; font-size: 0.7rem; font-weight: 400; color: #7fa3c4; }
+    .sidebar .nav-link { color: #c8d6e5; padding: .5rem 1.25rem; display: flex; align-items: center; gap: .5rem; border-radius: 0; font-size: 0.85rem; }
+    .sidebar .nav-link:hover, .sidebar .nav-link.active { background: #2d3f56; color: #fff; }
+    .sidebar .nav-section { font-size: 0.7rem; text-transform: uppercase; letter-spacing: .08em; color: #5a7896; padding: .75rem 1.25rem .25rem; }
+    .main-content { margin-left: 220px; }
+    .topbar { background: #fff; border-bottom: 1px solid #dee2e6; padding: .5rem 1.5rem; display: flex; align-items: center; justify-content: space-between; }
+    .topbar .page-title { font-weight: 600; font-size: 1rem; margin: 0; }
+    .stat-card { background: #fff; border-radius: 8px; padding: 1.1rem; border: 1px solid #e9ecef; display: flex; align-items: center; gap: 1rem; }
+    .stat-card .stat-icon { width: 48px; height: 48px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; }
+    .stat-card .stat-value { font-size: 1.6rem; font-weight: 700; line-height: 1; }
+    .stat-card .stat-label { font-size: 0.75rem; color: #6c757d; }
+    .badge-status-new { background: #e8f4fd; color: #0d6efd; }
+    .badge-status-contacted { background: #fff3e0; color: #e65100; }
+    .badge-status-interested { background: #e8f5e9; color: #2e7d32; }
+    .badge-status-not-interested { background: #fce4ec; color: #c62828; }
+    .badge-status-hot { background: #ff6d00; color: #fff; }
+    .badge-status-visit-planned { background: #e8eaf6; color: #3949ab; }
+    .badge-status-visit-done { background: #e0f2f1; color: #00695c; }
+    .badge-status-booked { background: #1b5e20; color: #fff; }
+    .overdue { background: #fff3cd; }
+    .timeline-item { border-left: 2px solid #dee2e6; padding-left: 1rem; margin-bottom: .75rem; position: relative; }
+    .timeline-item::before { content: ''; position: absolute; left: -5px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: #6c757d; }
+    .table-actions { white-space: nowrap; }
+    @media (max-width: 768px) { .sidebar { display: none; } .main-content { margin-left: 0; } }
+  </style>
+</head>
+<body>
+  <div class="sidebar">
+    <div class="sidebar-brand">
+      Real Estate CRM
+      <small>Sales Management</small>
+    </div>
+    <nav class="flex-grow-1 pt-2 overflow-auto">
+      <div class="nav-section">Main</div>
+      <a href="/dashboard" class="nav-link <%= (title === 'Dashboard') ? 'active' : '' %>"><i class="bi bi-speedometer2"></i> Dashboard</a>
+      <a href="/leads" class="nav-link <%= (title && title.includes('Lead')) ? 'active' : '' %>"><i class="bi bi-people"></i> Leads</a>
+      <% if (user && (user.role === 'admin' || user.role === 'manager')) { %>
+      <a href="/users" class="nav-link <%= (title && title.includes('User')) ? 'active' : '' %>"><i class="bi bi-person-lines-fill"></i> Users / Team</a>
+      <% } %>
+      <% if (user && user.role === 'admin') { %>
+      <a href="/projects" class="nav-link <%= (title && title.includes('Project')) ? 'active' : '' %>"><i class="bi bi-building"></i> Projects</a>
+      <a href="/custom-fields" class="nav-link <%= (title && title.includes('Custom')) ? 'active' : '' %>"><i class="bi bi-sliders"></i> Custom Fields</a>
+      <% } %>
+      <div class="nav-section">Reports</div>
+      <% if (user && user.role === 'staff') { %>
+      <a href="/reports/my-performance" class="nav-link <%= (title && title.includes('Performance')) ? 'active' : '' %>"><i class="bi bi-graph-up"></i> My Performance</a>
+      <% } %>
+      <% if (user && user.role === 'manager') { %>
+      <a href="/reports/my-performance" class="nav-link"><i class="bi bi-bar-chart-line"></i> My Performance</a>
+      <a href="/reports/team" class="nav-link <%= (title && title.includes('Team')) ? 'active' : '' %>"><i class="bi bi-people-fill"></i> Team Reports</a>
+      <% } %>
+      <% if (user && user.role === 'admin') { %>
+      <a href="/reports/admin" class="nav-link <%= (title && title.includes('Reports')) ? 'active' : '' %>"><i class="bi bi-clipboard-data"></i> Reports</a>
+      <a href="/reports/team" class="nav-link <%= (title && title.includes('Team')) ? 'active' : '' %>"><i class="bi bi-people-fill"></i> Team Reports</a>
+      <% } %>
+    </nav>
+    <div class="p-3" style="border-top:1px solid #2d3f56;">
+      <% if (user) { %>
+        <div class="text-muted" style="font-size:.75rem; color:#7fa3c4 !important;"><%= user.name %> <span class="badge bg-secondary" style="font-size:.65rem;"><%= user.role %></span></div>
+        <a href="/profile" class="nav-link ps-0 py-1"><i class="bi bi-person"></i> Profile</a>
+        <a href="/auth/logout" class="nav-link ps-0 py-1 text-danger"><i class="bi bi-box-arrow-right"></i> Logout</a>
+      <% } %>
+    </div>
+  </div>
+  <div class="main-content">
+    <div class="topbar">
+      <h1 class="page-title"><%= title %></h1>
+      <div class="d-flex align-items-center gap-2">
+        <span class="text-muted" style="font-size:.8rem;"><%= user ? user.name : '' %></span>
+      </div>
+    </div>
+    <div class="p-3">
+      <% if (success && success.length) { %>
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+          <%= success[0] %><button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+      <% } %>
+      <% if (error && error.length) { %>
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+          <%= error[0] %><button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+      <% } %>
+      <%- body %>
+    </div>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

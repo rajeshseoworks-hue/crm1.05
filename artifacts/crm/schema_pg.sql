@@ -1,0 +1,111 @@
+-- PostgreSQL Schema for Replit development
+-- For production on Hostinger, use schema.sql (MySQL version)
+-- Run: psql $DATABASE_URL < schema_pg.sql
+
+-- Users
+CREATE TABLE IF NOT EXISTS users (
+  id SERIAL PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  email VARCHAR(150) NOT NULL UNIQUE,
+  phone VARCHAR(20),
+  password_hash VARCHAR(255) NOT NULL,
+  role VARCHAR(10) NOT NULL DEFAULT 'staff' CHECK (role IN ('admin','manager','staff')),
+  project_id INTEGER,
+  manager_id INTEGER,
+  status VARCHAR(10) NOT NULL DEFAULT 'active' CHECK (status IN ('active','inactive')),
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Projects
+CREATE TABLE IF NOT EXISTS projects (
+  id SERIAL PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  slug VARCHAR(100) NOT NULL UNIQUE,
+  manager_id INTEGER,
+  status VARCHAR(10) NOT NULL DEFAULT 'active' CHECK (status IN ('active','inactive')),
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Lead Sources
+CREATE TABLE IF NOT EXISTS lead_sources (
+  id SERIAL PRIMARY KEY,
+  name VARCHAR(100) NOT NULL UNIQUE,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Leads
+CREATE TABLE IF NOT EXISTS leads (
+  id SERIAL PRIMARY KEY,
+  full_name VARCHAR(150) NOT NULL,
+  mobile VARCHAR(20) NOT NULL,
+  alternate_mobile VARCHAR(20),
+  project_id INTEGER NOT NULL REFERENCES projects(id),
+  source VARCHAR(100),
+  assigned_to INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  status VARCHAR(30) NOT NULL DEFAULT 'New Lead' CHECK (status IN ('New Lead','Contacted','Interested','Not Interested','HOT Client','Visit Planned','Visit Done','Booked')),
+  next_followup_date DATE,
+  next_followup_time TIME,
+  last_remark TEXT,
+  city VARCHAR(100),
+  budget VARCHAR(100),
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Custom Field Definitions
+CREATE TABLE IF NOT EXISTS lead_custom_fields (
+  id SERIAL PRIMARY KEY,
+  project_id INTEGER NOT NULL REFERENCES projects(id),
+  field_label VARCHAR(100) NOT NULL,
+  field_name VARCHAR(100) NOT NULL,
+  field_type VARCHAR(20) NOT NULL DEFAULT 'text' CHECK (field_type IN ('text','select','number','textarea')),
+  options TEXT,
+  sort_order SMALLINT NOT NULL DEFAULT 0,
+  status VARCHAR(10) NOT NULL DEFAULT 'active' CHECK (status IN ('active','inactive')),
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Custom Field Values
+CREATE TABLE IF NOT EXISTS lead_custom_field_values (
+  id SERIAL PRIMARY KEY,
+  lead_id INTEGER NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+  field_id INTEGER NOT NULL REFERENCES lead_custom_fields(id) ON DELETE CASCADE,
+  value TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE (lead_id, field_id)
+);
+
+-- Activity Logs
+CREATE TABLE IF NOT EXISTS lead_activity_logs (
+  id SERIAL PRIMARY KEY,
+  lead_id INTEGER NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+  user_id INTEGER,
+  action VARCHAR(100) NOT NULL,
+  description TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Lead Visits
+CREATE TABLE IF NOT EXISTS lead_visits (
+  id SERIAL PRIMARY KEY,
+  lead_id INTEGER NOT NULL UNIQUE REFERENCES leads(id) ON DELETE CASCADE,
+  visit_date DATE,
+  visit_time TIME,
+  visit_status VARCHAR(20) NOT NULL DEFAULT 'Planned' CHECK (visit_status IN ('Planned','Done','Cancelled')),
+  visit_owner VARCHAR(100),
+  visited_by VARCHAR(100),
+  visit_feedback TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Indexes
+CREATE INDEX IF NOT EXISTS idx_leads_project ON leads(project_id);
+CREATE INDEX IF NOT EXISTS idx_leads_assigned ON leads(assigned_to);
+CREATE INDEX IF NOT EXISTS idx_leads_status ON leads(status);
+CREATE INDEX IF NOT EXISTS idx_leads_followup ON leads(next_followup_date);
+CREATE INDEX IF NOT EXISTS idx_logs_lead ON lead_activity_logs(lead_id);
+CREATE INDEX IF NOT EXISTS idx_cf_project ON lead_custom_fields(project_id);

@@ -1,0 +1,184 @@
+<%
+const statusClasses = {
+  'New Lead':'badge-status-new','Contacted':'badge-status-contacted',
+  'Interested':'badge-status-interested','Not Interested':'badge-status-not-interested',
+  'HOT Client':'badge-status-hot','Visit Planned':'badge-status-visit-planned',
+  'Visit Done':'badge-status-visit-done','Booked':'badge-status-booked'
+};
+%>
+<div class="row g-3">
+  <div class="col-lg-8">
+    <!-- Basic Details -->
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Lead Details</span>
+        <div class="d-flex gap-2">
+          <span class="badge <%= statusClasses[lead.status] || 'bg-secondary' %> fs-6"><%= lead.status %></span>
+          <a href="/leads/<%= lead.id %>/edit" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i> Edit</a>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="row g-2">
+          <div class="col-sm-6"><small class="text-muted">Name</small><div class="fw-semibold"><%= lead.full_name %></div></div>
+          <div class="col-sm-6"><small class="text-muted">Mobile</small>
+            <div>
+              <a href="tel:<%= lead.mobile %>" class="btn btn-sm btn-outline-success py-0"><i class="bi bi-telephone"></i> <%= lead.mobile %></a>
+              <a href="https://wa.me/<%= lead.mobile.replace(/\D/g,'') %>" target="_blank" class="btn btn-sm btn-success py-0 ms-1" style="background:#25D366;border-color:#25D366;"><i class="bi bi-whatsapp"></i></a>
+            </div>
+          </div>
+          <% if (lead.alternate_mobile) { %>
+          <div class="col-sm-6"><small class="text-muted">Alternate Mobile</small><div><a href="tel:<%= lead.alternate_mobile %>"><%= lead.alternate_mobile %></a></div></div>
+          <% } %>
+          <div class="col-sm-6"><small class="text-muted">Project</small><div><%= lead.project_name %></div></div>
+          <div class="col-sm-6"><small class="text-muted">Source</small><div><%= lead.source || '—' %></div></div>
+          <div class="col-sm-6"><small class="text-muted">Assigned To</small><div><%= lead.assigned_name || '—' %></div></div>
+          <% if (lead.city) { %><div class="col-sm-6"><small class="text-muted">City</small><div><%= lead.city %></div></div><% } %>
+          <% if (lead.budget) { %><div class="col-sm-6"><small class="text-muted">Budget</small><div><%= lead.budget %></div></div><% } %>
+          <div class="col-sm-6"><small class="text-muted">Lead Date</small><div><%= lead.created_at ? String(lead.created_at).slice(0,10) : '—' %></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Custom Fields -->
+    <% if (customFields && customFields.length) { %>
+    <div class="card mb-3">
+      <div class="card-header fw-semibold">Project-Specific Details</div>
+      <div class="card-body">
+        <div class="row g-2">
+          <% customFields.forEach(cf => { %>
+            <div class="col-sm-6">
+              <small class="text-muted"><%= cf.field_label %></small>
+              <div><%= cfMap[cf.id] || '—' %></div>
+            </div>
+          <% }); %>
+        </div>
+      </div>
+    </div>
+    <% } %>
+
+    <!-- Follow-up -->
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Follow-up</span>
+        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#followupForm">Set Follow-up</button>
+      </div>
+      <div class="card-body">
+        <div class="row g-2 mb-2">
+          <div class="col-sm-6"><small class="text-muted">Next Follow-up</small>
+            <div class="<%= lead.next_followup_date && String(lead.next_followup_date).slice(0,10) < new Date().toISOString().split('T')[0] ? 'text-danger fw-semibold' : '' %>">
+              <%= lead.next_followup_date ? String(lead.next_followup_date).slice(0,10) : '—' %> <%= lead.next_followup_time || '' %>
+            </div>
+          </div>
+          <div class="col-12"><small class="text-muted">Last Remark</small><div><%= lead.last_remark || '—' %></div></div>
+        </div>
+        <div class="collapse" id="followupForm">
+          <hr>
+          <form action="/leads/<%= lead.id %>/followup" method="POST">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="row g-2">
+              <div class="col-sm-6"><input type="date" name="next_followup_date" class="form-control" value="<%= lead.next_followup_date ? String(lead.next_followup_date).slice(0,10) : '' %>"></div>
+              <div class="col-sm-6"><input type="time" name="next_followup_time" class="form-control" value="<%= lead.next_followup_time || '' %>"></div>
+              <div class="col-12"><textarea name="remark" class="form-control" rows="2" placeholder="Add remark (optional)"></textarea></div>
+              <div class="col-12"><button type="submit" class="btn btn-primary btn-sm">Save Follow-up</button></div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Visit -->
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Visit</span>
+        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#visitForm">Update Visit</button>
+      </div>
+      <div class="card-body">
+        <% if (visit) { %>
+          <div class="row g-2">
+            <div class="col-sm-6"><small class="text-muted">Visit Status</small><div><span class="badge bg-info"><%= visit.visit_status %></span></div></div>
+            <div class="col-sm-6"><small class="text-muted">Visit Date</small><div><%= visit.visit_date ? String(visit.visit_date).slice(0,10) : '—' %> <%= visit.visit_time || '' %></div></div>
+            <div class="col-sm-6"><small class="text-muted">Visit Owner</small><div><%= visit.visit_owner || '—' %></div></div>
+            <div class="col-sm-6"><small class="text-muted">Visited By</small><div><%= visit.visited_by || '—' %></div></div>
+            <% if (visit.visit_feedback) { %><div class="col-12"><small class="text-muted">Feedback</small><div><%= visit.visit_feedback %></div></div><% } %>
+          </div>
+        <% } else { %>
+          <p class="text-muted mb-0">No visit scheduled yet.</p>
+        <% } %>
+        <div class="collapse" id="visitForm">
+          <hr>
+          <form action="/leads/<%= lead.id %>/visit" method="POST">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="row g-2">
+              <div class="col-sm-6"><label class="form-label small">Visit Date</label><input type="date" name="visit_date" class="form-control form-control-sm" value="<%= visit && visit.visit_date ? String(visit.visit_date).slice(0,10) : '' %>"></div>
+              <div class="col-sm-6"><label class="form-label small">Visit Time</label><input type="time" name="visit_time" class="form-control form-control-sm" value="<%= visit ? (visit.visit_time || '') : '' %>"></div>
+              <div class="col-sm-6"><label class="form-label small">Visit Status</label>
+                <select name="visit_status" class="form-select form-select-sm">
+                  <option value="Planned" <%= !visit || visit.visit_status === 'Planned' ? 'selected' : '' %>>Planned</option>
+                  <option value="Done" <%= visit && visit.visit_status === 'Done' ? 'selected' : '' %>>Done</option>
+                  <option value="Cancelled" <%= visit && visit.visit_status === 'Cancelled' ? 'selected' : '' %>>Cancelled</option>
+                </select>
+              </div>
+              <div class="col-sm-6"><label class="form-label small">Visit Owner</label><input type="text" name="visit_owner" class="form-control form-control-sm" value="<%= visit ? (visit.visit_owner || '') : '' %>" placeholder="Who manages visit"></div>
+              <div class="col-sm-6"><label class="form-label small">Visited By</label><input type="text" name="visited_by" class="form-control form-control-sm" value="<%= visit ? (visit.visited_by || '') : '' %>"></div>
+              <div class="col-12"><label class="form-label small">Feedback</label><textarea name="visit_feedback" class="form-control form-control-sm" rows="2"><%= visit ? (visit.visit_feedback || '') : '' %></textarea></div>
+              <div class="col-12"><button type="submit" class="btn btn-primary btn-sm">Save Visit</button></div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Add Remark -->
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Add Remark</span>
+      </div>
+      <div class="card-body">
+        <form action="/leads/<%= lead.id %>/remark" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="d-flex gap-2">
+            <input type="text" name="remark" class="form-control" placeholder="Enter remark..." required>
+            <button type="submit" class="btn btn-primary btn-sm">Add</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <!-- Assign -->
+    <% if (user.role !== 'staff' && staffList && staffList.length) { %>
+    <div class="card mb-3">
+      <div class="card-header fw-semibold">Assign / Reassign</div>
+      <div class="card-body">
+        <form action="/leads/<%= lead.id %>/assign" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <select name="assigned_to" class="form-select form-select-sm mb-2">
+            <option value="">-- Unassigned --</option>
+            <% staffList.forEach(s => { %><option value="<%= s.id %>" <%= lead.assigned_to == s.id ? 'selected' : '' %>><%= s.name %></option><% }); %>
+          </select>
+          <button type="submit" class="btn btn-sm btn-outline-primary w-100">Reassign</button>
+        </form>
+      </div>
+    </div>
+    <% } %>
+
+    <!-- Activity Timeline -->
+    <div class="card">
+      <div class="card-header fw-semibold">Activity Timeline</div>
+      <div class="card-body" style="max-height:500px;overflow-y:auto;">
+        <% if (timeline && timeline.length) { %>
+          <% timeline.forEach(t => { %>
+            <div class="timeline-item">
+              <div class="fw-semibold text-primary" style="font-size:.8rem;"><%= t.action %></div>
+              <div style="font-size:.8rem;"><%= t.description %></div>
+              <div class="text-muted" style="font-size:.72rem;"><%= t.created_at ? String(t.created_at).slice(0,16) : '' %></div>
+            </div>
+          <% }); %>
+        <% } else { %>
+          <p class="text-muted small">No activity yet.</p>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</div>

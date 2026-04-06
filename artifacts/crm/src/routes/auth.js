@@ -1,0 +1,63 @@
+const express = require('express');
+const router = express.Router();
+const bcrypt = require('bcryptjs');
+const csrf = require('csurf');
+const { queryOne } = require('../db/connection');
+
+const csrfProtection = csrf();
+
+router.get('/login', csrfProtection, (req, res) => {
+  if (req.session.user) return res.redirect('/dashboard');
+  res.render('auth/login', { title: 'Login', csrfToken: req.csrfToken() });
+});
+
+router.post('/login', csrfProtection, async (req, res) => {
+  const { email, password } = req.body;
+  if (!email || !password) {
+    req.flash('error', 'Email and password are required.');
+    return res.redirect('/auth/login');
+  }
+  try {
+    const user = await queryOne(
+      "SELECT * FROM users WHERE email = ? AND status = 'active' LIMIT 1",
+      [email.trim().toLowerCase()]
+    );
+    if (!user) {
+      req.flash('error', 'Invalid email or password.');
+      return res.redirect('/auth/login');
+    }
+    const match = await bcrypt.compare(password, user.password_hash);
+    if (!match) {
+      req.flash('error', 'Invalid email or password.');
+      return res.redirect('/auth/login');
+    }
+    req.session.user = {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      project_id: user.project_id,
+      manager_id: user.manager_id
+    };
+    req.flash('success', `Welcome back, ${user.name}!`);
+    res.redirect('/dashboard');
+  } catch (err) {
+    console.error('Login error:', err);
+    req.flash('error', 'Login failed. Please try again.');
+    res.redirect('/auth/login');
+  }
+});
+
+router.post('/logout', (req, res) => {
+  req.session.destroy(() => {
+    res.redirect('/auth/login');
+  });
+});
+
+router.get('/logout', (req, res) => {
+  req.session.destroy(() => {
+    res.redirect('/auth/login');
+  });
+});
+
+module.exports = router;
