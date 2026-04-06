@@ -23,25 +23,25 @@ const statusClasses = {
       <div class="card-body">
         <div class="row g-3">
           <div class="col-6 col-sm-6">
-            <small style="color:#94a3b8; font-size:.72rem;">Name</small>
-            <div class="fw-semibold"><%= lead.full_name %></div>
+            <small class="detail-label">Name</small>
+            <div class="fw-semibold" style="font-size:1rem;"><%= lead.full_name %></div>
           </div>
           <div class="col-6 col-sm-6">
-            <small style="color:#94a3b8; font-size:.72rem;">Mobile</small>
-            <div class="d-flex gap-1 flex-wrap">
-              <a href="tel:<%= lead.mobile %>" class="btn btn-sm btn-outline-success py-0" style="font-size:.78rem;"><i class="bi bi-telephone me-1"></i><%= lead.mobile %></a>
-              <a href="https://wa.me/<%= lead.mobile.replace(/\D/g,'') %>" target="_blank" class="btn btn-sm py-0 text-white" style="font-size:.78rem; background:#25D366;"><i class="bi bi-whatsapp"></i></a>
+            <small class="detail-label">Mobile</small>
+            <div class="d-flex gap-2 flex-wrap">
+              <a href="tel:<%= lead.mobile %>" class="btn btn-sm btn-outline-success" style="font-size:.9rem; padding:4px 12px;"><i class="bi bi-telephone me-1"></i><%= lead.mobile %></a>
+              <a href="https://wa.me/<%= lead.mobile.replace(/\D/g,'') %>" target="_blank" class="btn btn-sm text-white" style="font-size:.9rem; padding:4px 12px; background:#25D366;"><i class="bi bi-whatsapp"></i></a>
             </div>
           </div>
           <% if (lead.alternate_mobile) { %>
-          <div class="col-6"><small style="color:#94a3b8; font-size:.72rem;">Alt Mobile</small><div><a href="tel:<%= lead.alternate_mobile %>" class="text-decoration-none"><%= lead.alternate_mobile %></a></div></div>
+          <div class="col-6"><small class="detail-label">Alt Mobile</small><div style="font-size:.95rem;"><a href="tel:<%= lead.alternate_mobile %>" class="text-decoration-none"><%= lead.alternate_mobile %></a></div></div>
           <% } %>
-          <div class="col-6"><small style="color:#94a3b8; font-size:.72rem;">Project</small><div><%= lead.project_name %></div></div>
-          <div class="col-6"><small style="color:#94a3b8; font-size:.72rem;">Source</small><div><%= lead.source || '-' %></div></div>
-          <div class="col-6"><small style="color:#94a3b8; font-size:.72rem;">Assigned To</small><div><%= lead.assigned_name || '-' %></div></div>
-          <% if (lead.city) { %><div class="col-6"><small style="color:#94a3b8; font-size:.72rem;">City</small><div><%= lead.city %></div></div><% } %>
-          <% if (lead.budget) { %><div class="col-6"><small style="color:#94a3b8; font-size:.72rem;">Budget</small><div><%= lead.budget %></div></div><% } %>
-          <div class="col-6"><small style="color:#94a3b8; font-size:.72rem;">Lead Date</small><div><%= lead.created_at ? String(lead.created_at).slice(0,10) : '-' %></div></div>
+          <div class="col-6"><small class="detail-label">Project</small><div style="font-size:.95rem;"><%= lead.project_name %></div></div>
+          <div class="col-6"><small class="detail-label">Source</small><div style="font-size:.95rem;"><%= lead.source || '-' %></div></div>
+          <div class="col-6"><small class="detail-label">Assigned To</small><div style="font-size:.95rem;"><%= lead.assigned_name || '-' %></div></div>
+          <% if (lead.city) { %><div class="col-6"><small class="detail-label">City</small><div style="font-size:.95rem;"><%= lead.city %></div></div><% } %>
+          <% if (lead.budget) { %><div class="col-6"><small class="detail-label">Budget</small><div style="font-size:.95rem;"><%= lead.budget %></div></div><% } %>
+          <div class="col-6"><small class="detail-label">Lead Date</small><div style="font-size:.95rem;"><%= lead.created_at ? String(lead.created_at).slice(0,10) : '-' %></div></div>
         </div>
       </div>
     </div>
@@ -53,7 +53,7 @@ const statusClasses = {
         <div class="row g-3">
           <% customFields.forEach(cf => { %>
             <div class="col-6">
-              <small style="color:#94a3b8; font-size:.72rem;"><%= cf.field_label %></small>
+              <small class="detail-label"><%= cf.field_label %></small>
               <div><%= cfMap[cf.id] || '-' %></div>
             </div>
           <% }); %>
@@ -70,12 +70,12 @@ const statusClasses = {
       <div class="card-body">
         <div class="row g-2 mb-2">
           <div class="col-sm-6">
-            <small style="color:#94a3b8; font-size:.72rem;">Next Follow-up</small>
+            <small class="detail-label">Next Follow-up</small>
             <div class="<%= lead.next_followup_date && String(lead.next_followup_date).slice(0,10) < new Date().toISOString().split('T')[0] ? 'text-danger fw-semibold' : '' %>">
               <%= lead.next_followup_date ? String(lead.next_followup_date).slice(0,10) : '-' %> <%= lead.next_followup_time || '' %>
             </div>
           </div>
-          <div class="col-12"><small style="color:#94a3b8; font-size:.72rem;">Last Remark</small><div><%= lead.last_remark || '-' %></div></div>
+          <div class="col-12"><small class="detail-label">Last Remark</small><div style="font-size:.95rem;"><%= lead.last_remark || '-' %></div></div>
         </div>
         <div class="collapse" id="followupForm">
           <hr style="border-color:var(--border-color);">
@@ -100,11 +100,11 @@ const statusClasses = {
       <div class="card-body">
         <% if (visit) { %>
           <div class="row g-2">
-            <div class="col-6"><small style="color:#94a3b8; font-size:.72rem;">Status</small><div><span class="badge bg-info"><%= visit.visit_status %></span></div></div>
-            <div class="col-6"><small style="color:#94a3b8; font-size:.72rem;">Date</small><div><%= visit.visit_date ? String(visit.visit_date).slice(0,10) : '-' %> <%= visit.visit_time || '' %></div></div>
-            <div class="col-6"><small style="color:#94a3b8; font-size:.72rem;">Owner</small><div><%= visit.visit_owner || '-' %></div></div>
-            <div class="col-6"><small style="color:#94a3b8; font-size:.72rem;">Visited By</small><div><%= visit.visited_by || '-' %></div></div>
-            <% if (visit.visit_feedback) { %><div class="col-12"><small style="color:#94a3b8; font-size:.72rem;">Feedback</small><div><%= visit.visit_feedback %></div></div><% } %>
+            <div class="col-6"><small class="detail-label">Status</small><div><span class="badge bg-info" style="font-size:.85rem;"><%= visit.visit_status %></span></div></div>
+            <div class="col-6"><small class="detail-label">Date</small><div style="font-size:.95rem;"><%= visit.visit_date ? String(visit.visit_date).slice(0,10) : '-' %> <%= visit.visit_time || '' %></div></div>
+            <div class="col-6"><small class="detail-label">Owner</small><div style="font-size:.95rem;"><%= visit.visit_owner || '-' %></div></div>
+            <div class="col-6"><small class="detail-label">Visited By</small><div style="font-size:.95rem;"><%= visit.visited_by || '-' %></div></div>
+            <% if (visit.visit_feedback) { %><div class="col-12"><small class="detail-label">Feedback</small><div style="font-size:.95rem;"><%= visit.visit_feedback %></div></div><% } %>
           </div>
         <% } else { %>
           <p style="color:#94a3b8;" class="mb-0 small">No visit scheduled yet.</p>
@@ -171,9 +171,9 @@ const statusClasses = {
         <% if (timeline && timeline.length) { %>
           <% timeline.forEach(t => { %>
             <div class="timeline-item">
-              <div class="fw-semibold" style="font-size:.78rem; color:var(--primary);"><%= t.action %></div>
-              <div style="font-size:.78rem;"><%= t.description %></div>
-              <div style="font-size:.7rem; color:#94a3b8;"><%= t.created_at ? String(t.created_at).slice(0,16) : '' %></div>
+              <div class="fw-semibold" style="font-size:.88rem; color:var(--primary);"><%= t.action %></div>
+              <div style="font-size:.88rem;"><%= t.description %></div>
+              <div style="font-size:.8rem; color:#94a3b8;"><%= t.created_at ? String(t.created_at).slice(0,16) : '' %></div>
             </div>
           <% }); %>
         <% } else { %>

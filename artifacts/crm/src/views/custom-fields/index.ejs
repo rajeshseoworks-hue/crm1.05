@@ -42,18 +42,18 @@
           <div class="d-flex justify-content-between align-items-start">
             <div>
               <div class="lead-name"><%= f.field_label %></div>
-              <div class="lead-meta"><%= f.project_name %> &middot; <code style="font-size:.7rem;"><%= f.field_name %></code></div>
+              <div class="lead-meta"><%= f.project_name %> &middot; <code style="font-size:.82rem;"><%= f.field_name %></code></div>
             </div>
             <div class="d-flex flex-column align-items-end gap-1">
-              <span class="badge bg-light text-dark" style="font-size:.6rem;"><%= f.field_type %></span>
-              <span class="badge <%= f.status==='active'?'bg-success':'bg-secondary' %>" style="font-size:.6rem;"><%= f.status %></span>
+              <span class="badge bg-light text-dark" style="font-size:.8rem;"><%= f.field_type %></span>
+              <span class="badge <%= f.status==='active'?'bg-success':'bg-secondary' %>" style="font-size:.78rem;"><%= f.status %></span>
             </div>
           </div>
-          <div class="d-flex justify-content-end gap-1 mt-2">
-            <a href="/custom-fields/<%= f.id %>/edit" class="btn btn-sm btn-outline-primary" style="font-size:.7rem; padding:2px 8px;">Edit</a>
+          <div class="d-flex justify-content-end gap-2 mt-2">
+            <a href="/custom-fields/<%= f.id %>/edit" class="btn btn-sm btn-outline-primary" style="font-size:.85rem; padding:5px 12px;">Edit</a>
             <form action="/custom-fields/<%= f.id %>/toggle" method="POST" class="d-inline">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-              <button class="btn btn-sm <%= f.status==='active'?'btn-outline-warning':'btn-outline-success' %>" style="font-size:.7rem; padding:2px 8px;"><%= f.status==='active'?'Disable':'Enable' %></button>
+              <button class="btn btn-sm <%= f.status==='active'?'btn-outline-warning':'btn-outline-success' %>" style="font-size:.85rem; padding:5px 12px;"><%= f.status==='active'?'Disable':'Enable' %></button>
             </form>
           </div>
         </div>

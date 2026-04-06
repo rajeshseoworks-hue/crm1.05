@@ -9,25 +9,25 @@
           </div>
           <div>
             <div class="fw-semibold"><%= profile.name %></div>
-            <div style="font-size:.78rem; color:#94a3b8;"><%= profile.email %></div>
+            <div style="font-size:.9rem; color:#94a3b8;"><%= profile.email %></div>
           </div>
         </div>
         <div class="row g-3">
           <div class="col-6">
-            <small style="color:#94a3b8; font-size:.72rem;">Phone</small>
-            <div><%= profile.phone || '-' %></div>
+            <small class="detail-label">Phone</small>
+            <div style="font-size:.95rem;"><%= profile.phone || '-' %></div>
           </div>
           <div class="col-6">
-            <small style="color:#94a3b8; font-size:.72rem;">Role</small>
-            <div><span class="badge bg-primary" style="font-size:.7rem;"><%= profile.role %></span></div>
+            <small class="detail-label">Role</small>
+            <div><span class="badge bg-primary" style="font-size:.85rem;"><%= profile.role %></span></div>
           </div>
           <div class="col-6">
-            <small style="color:#94a3b8; font-size:.72rem;">Status</small>
-            <div><span class="badge <%= profile.status==='active'?'bg-success':'bg-secondary' %>" style="font-size:.7rem;"><%= profile.status %></span></div>
+            <small class="detail-label">Status</small>
+            <div><span class="badge <%= profile.status==='active'?'bg-success':'bg-secondary' %>" style="font-size:.85rem;"><%= profile.status %></span></div>
           </div>
           <div class="col-6">
-            <small style="color:#94a3b8; font-size:.72rem;">Member Since</small>
-            <div><small><%= profile.created_at ? String(profile.created_at).slice(0,10) : '' %></small></div>
+            <small class="detail-label">Member Since</small>
+            <div style="font-size:.95rem;"><%= profile.created_at ? String(profile.created_at).slice(0,10) : '' %></div>
           </div>
         </div>
       </div>

@@ -164,15 +164,15 @@ const todayStr = new Date().toISOString().split('T')[0];
                 <div class="lead-meta"><%= lead.project_name %> &middot; <%= lead.source || 'No source' %></div>
                 <div class="lead-meta"><%= lead.assigned_name || 'Unassigned' %></div>
               </div>
-              <span class="badge <%= statusClasses[lead.status] || 'bg-secondary' %>" style="font-size:.65rem;"><%= lead.status %></span>
+              <span class="badge <%= statusClasses[lead.status] || 'bg-secondary' %>" style="font-size:.8rem;"><%= lead.status %></span>
             </div>
             <% if (lead.last_remark) { %>
-              <div style="font-size:.72rem; color:#94a3b8; margin-bottom:.3rem;" class="text-truncate"><%= lead.last_remark %></div>
+              <div style="font-size:.82rem; color:#94a3b8; margin-bottom:.4rem;" class="text-truncate"><%= lead.last_remark %></div>
             <% } %>
             <div class="d-flex justify-content-between align-items-center">
-              <small class="<%= isOverdue ? 'text-danger fw-semibold' : '' %>" style="font-size:.72rem; color:#94a3b8;">
+              <span class="<%= isOverdue ? 'text-danger fw-semibold' : '' %>" style="font-size:.85rem; color:#94a3b8;">
                 <% if (lead.next_followup_date) { %><i class="bi bi-calendar3 me-1"></i><%= String(lead.next_followup_date).slice(0,10) %><% if (isOverdue) { %> <i class="bi bi-exclamation-triangle-fill"></i><% } %><% } %>
-              </small>
+              </span>
               <div class="lead-actions" style="margin-top:0;">
                 <a href="tel:<%= lead.mobile %>" class="btn btn-outline-success"><i class="bi bi-telephone"></i></a>
                 <a href="https://wa.me/<%= lead.mobile.replace(/\D/g,'') %>" target="_blank" class="btn text-white" style="background:#25D366;"><i class="bi bi-whatsapp"></i></a>
