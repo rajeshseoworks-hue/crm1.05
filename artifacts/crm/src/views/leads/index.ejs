@@ -13,7 +13,12 @@ const todayStr = new Date().toISOString().split('T')[0];
       <i class="bi bi-funnel"></i> Filters
     </button>
   </div>
-  <a href="/leads/new" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Add Lead</a>
+  <div class="d-flex gap-2">
+    <% if (user.role === 'admin' || user.role === 'manager') { %>
+    <a href="/leads/import" class="btn btn-outline-primary btn-sm"><i class="bi bi-cloud-upload me-1"></i>Import</a>
+    <% } %>
+    <a href="/leads/new" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Add Lead</a>
+  </div>
 </div>
 
 <div class="card mb-3 filter-panel" id="filterPanel">

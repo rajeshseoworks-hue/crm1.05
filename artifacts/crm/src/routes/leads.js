@@ -1,7 +1,22 @@
 const express = require('express');
 const router = express.Router();
+const path = require('path');
+const fs = require('fs');
+const multer = require('multer');
+const { parse } = require('csv-parse/sync');
+const XLSX = require('xlsx');
 const { requireAuth } = require('../middleware/auth');
 const { query, queryOne, execute } = require('../db/connection');
+
+const upload = multer({
+  dest: path.join(__dirname, '..', '..', 'tmp', 'uploads'),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (['.csv', '.xlsx', '.xls'].includes(ext)) cb(null, true);
+    else cb(new Error('Only CSV and Excel files are allowed.'));
+  }
+});
 
 // Build the WHERE clause that scopes a user's access to leads
 function buildLeadScope(user) {
@@ -122,6 +137,196 @@ router.get('/', requireAuth, async (req, res) => {
     console.error('Leads list error:', err);
     req.flash('error', 'Failed to load leads.');
     res.redirect('/dashboard');
+  }
+});
+
+// ── Import Leads (admin/manager only) ──
+
+router.get('/import', requireAuth, async (req, res) => {
+  const user = req.session.user;
+  if (user.role === 'staff') {
+    req.flash('error', 'You do not have permission to import leads.');
+    return res.redirect('/leads');
+  }
+
+  const projects = user.role === 'admin'
+    ? await query("SELECT id, name FROM projects WHERE status='active' ORDER BY name")
+    : await query("SELECT id, name FROM projects WHERE id = ? AND status='active'", [user.project_id]);
+
+  const staffList = user.role === 'admin'
+    ? await query("SELECT id, name FROM users WHERE role='staff' AND status='active' ORDER BY name")
+    : await query("SELECT id, name FROM users WHERE role='staff' AND manager_id=? AND status='active' ORDER BY name", [user.id]);
+
+  const managers = user.role === 'admin'
+    ? await query("SELECT id, name FROM users WHERE role='manager' AND status='active' ORDER BY name")
+    : [];
+
+  const sources = await query("SELECT name FROM lead_sources ORDER BY name");
+
+  res.render('leads/import', { title: 'Import Leads', projects, staffList, managers, sources });
+});
+
+router.get('/import/sample', requireAuth, (req, res) => {
+  const user = req.session.user;
+  if (user.role === 'staff') return res.redirect('/leads');
+  const wb = XLSX.utils.book_new();
+  const sampleData = [
+    { full_name: 'Rahul Sharma', mobile: '9876543210', alternate_mobile: '9123456789', city: 'Mumbai', budget: '50-70 Lac', remark: 'Interested in 3BHK' },
+    { full_name: 'Priya Patel', mobile: '8765432109', alternate_mobile: '', city: 'Pune', budget: '30-40 Lac', remark: 'Looking for 2BHK' },
+    { full_name: 'Amit Kumar', mobile: '7654321098', alternate_mobile: '9988776655', city: 'Delhi', budget: '80 Lac+', remark: '' }
+  ];
+  const ws = XLSX.utils.json_to_sheet(sampleData);
+  XLSX.utils.book_append_sheet(wb, ws, 'Leads');
+  const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+  res.setHeader('Content-Disposition', 'attachment; filename="leads_import_sample.xlsx"');
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.send(buf);
+});
+
+router.post('/import', requireAuth, (req, res, next) => {
+  upload.single('file')(req, res, (err) => {
+    if (err) {
+      req.flash('error', err.message || 'File upload failed.');
+      return res.redirect('/leads/import');
+    }
+    next();
+  });
+}, async (req, res) => {
+  const user = req.session.user;
+  if (user.role === 'staff') {
+    req.flash('error', 'You do not have permission to import leads.');
+    return res.redirect('/leads');
+  }
+
+  if (!req.file) {
+    req.flash('error', 'Please upload a file.');
+    return res.redirect('/leads/import');
+  }
+
+  let { project_id, source, status, assigned_to } = req.body;
+  if (!project_id || !source) {
+    req.flash('error', 'Project and source are required.');
+    if (req.file) fs.unlink(req.file.path, () => {});
+    return res.redirect('/leads/import');
+  }
+
+  if (user.role === 'manager') {
+    project_id = user.project_id;
+  }
+
+  let actualAssignedTo = null;
+  if (assigned_to) {
+    if (assigned_to.startsWith('manager_')) {
+      const managerId = parseInt(assigned_to.replace('manager_', ''));
+      if (user.role !== 'admin') {
+        req.flash('error', 'Only admin can assign leads to managers.');
+        if (req.file) fs.unlink(req.file.path, () => {});
+        return res.redirect('/leads/import');
+      }
+      actualAssignedTo = managerId;
+    } else {
+      actualAssignedTo = parseInt(assigned_to);
+      if (user.role === 'manager' && !(await validateAssignment(user.id, actualAssignedTo))) {
+        req.flash('error', 'Cannot assign leads to staff outside your team.');
+        if (req.file) fs.unlink(req.file.path, () => {});
+        return res.redirect('/leads/import');
+      }
+    }
+  }
+
+  try {
+    let rows = [];
+    const ext = path.extname(req.file.originalname).toLowerCase();
+
+    if (ext === '.csv') {
+      const content = fs.readFileSync(req.file.path, 'utf-8');
+      rows = parse(content, {
+        columns: true,
+        skip_empty_lines: true,
+        trim: true,
+        relax_column_count: true,
+        bom: true
+      });
+    } else {
+      const workbook = XLSX.readFile(req.file.path);
+      const sheetName = workbook.SheetNames[0];
+      rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' });
+    }
+
+    fs.unlink(req.file.path, () => {});
+
+    if (!rows.length) {
+      req.flash('error', 'The uploaded file contains no data rows.');
+      return res.redirect('/leads/import');
+    }
+
+    const headers = Object.keys(rows[0]).map(h => h.toLowerCase().trim().replace(/\s+/g, '_'));
+    const nameIdx = headers.findIndex(h => h === 'full_name' || h === 'name' || h === 'fullname' || h === 'lead_name' || h === 'client_name');
+    const mobileIdx = headers.findIndex(h => h === 'mobile' || h === 'phone' || h === 'mobile_number' || h === 'phone_number' || h === 'contact');
+    const originalHeaders = Object.keys(rows[0]);
+
+    if (nameIdx === -1 || mobileIdx === -1) {
+      req.flash('error', 'File must have "full_name" (or "name") and "mobile" (or "phone") columns.');
+      return res.redirect('/leads/import');
+    }
+
+    const altMobileIdx = headers.findIndex(h => h === 'alternate_mobile' || h === 'alt_mobile' || h === 'alternate_phone');
+    const cityIdx = headers.findIndex(h => h === 'city' || h === 'location');
+    const budgetIdx = headers.findIndex(h => h === 'budget' || h === 'budget_range');
+    const remarkIdx = headers.findIndex(h => h === 'remark' || h === 'remarks' || h === 'note' || h === 'notes' || h === 'comment');
+
+    let imported = 0;
+    let skipped = 0;
+    const errors = [];
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const vals = originalHeaders.map(h => String(row[h] || '').trim());
+
+      const fullName = vals[nameIdx];
+      let mobile = vals[mobileIdx].replace(/[^0-9+]/g, '');
+      const altMobile = altMobileIdx >= 0 ? vals[altMobileIdx].replace(/[^0-9+]/g, '') : null;
+      const city = cityIdx >= 0 ? vals[cityIdx] : null;
+      const budget = budgetIdx >= 0 ? vals[budgetIdx] : null;
+      const remark = remarkIdx >= 0 ? vals[remarkIdx] : null;
+
+      if (!fullName || !mobile) {
+        skipped++;
+        if (skipped <= 5) errors.push(`Row ${i + 2}: Missing name or mobile`);
+        continue;
+      }
+
+      if (mobile.length < 7) {
+        skipped++;
+        if (skipped <= 5) errors.push(`Row ${i + 2}: Invalid mobile "${mobile}"`);
+        continue;
+      }
+
+      try {
+        const [result] = await execute(
+          'INSERT INTO leads (full_name, mobile, alternate_mobile, project_id, source, assigned_to, status, last_remark, city, budget) VALUES (?,?,?,?,?,?,?,?,?,?)',
+          [fullName, mobile, altMobile || null, project_id, source, actualAssignedTo, status || 'New Lead', remark || null, city || null, budget || null]
+        );
+        if (result.insertId) {
+          await logActivity(result.insertId, user.id, 'Lead Imported', `Imported from file by ${user.name}`);
+          imported++;
+        }
+      } catch (dbErr) {
+        skipped++;
+        if (skipped <= 5) errors.push(`Row ${i + 2}: ${dbErr.message.substring(0, 60)}`);
+      }
+    }
+
+    let msg = `Successfully imported ${imported} lead${imported !== 1 ? 's' : ''}.`;
+    if (skipped > 0) msg += ` ${skipped} row${skipped !== 1 ? 's' : ''} skipped.`;
+    if (errors.length) msg += ' Issues: ' + errors.join('; ');
+    req.flash('success', msg);
+    res.redirect('/leads');
+  } catch (err) {
+    console.error('Import error:', err);
+    if (req.file) fs.unlink(req.file.path, () => {});
+    req.flash('error', 'Failed to process the file. Please check the format and try again.');
+    res.redirect('/leads/import');
   }
 });
 
