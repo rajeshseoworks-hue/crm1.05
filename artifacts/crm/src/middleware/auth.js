@@ -30,6 +30,18 @@ function requireManagerOrAdmin(req, res, next) {
   next();
 }
 
+function requireManager(req, res, next) {
+  if (!req.session.user) {
+    req.flash('error', 'Please log in to access this page.');
+    return res.redirect('/auth/login');
+  }
+  if (req.session.user.role !== 'manager') {
+    req.flash('error', 'Access denied. Managers only.');
+    return res.redirect('/auth/login');
+  }
+  next();
+}
+
 function requireStaff(req, res, next) {
   if (!req.session.user) {
     req.flash('error', 'Please log in to access this page.');
@@ -42,4 +54,4 @@ function requireStaff(req, res, next) {
   next();
 }
 
-module.exports = { requireAuth, requireAdmin, requireManagerOrAdmin, requireStaff };
+module.exports = { requireAuth, requireAdmin, requireManager, requireManagerOrAdmin, requireStaff };

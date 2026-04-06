@@ -54,8 +54,11 @@ app.use(express.json());
 app.use(methodOverride('_method'));
 
 const sessionSecret = process.env.SESSION_SECRET;
-if (!sessionSecret) {
-  console.error('WARNING: SESSION_SECRET environment variable is not set. Using an insecure fallback. Set SESSION_SECRET in production!');
+if (!sessionSecret && process.env.NODE_ENV === 'production') {
+  console.error('FATAL: SESSION_SECRET environment variable is required in production. Exiting.');
+  process.exit(1);
+} else if (!sessionSecret) {
+  console.warn('WARNING: SESSION_SECRET is not set. Using insecure fallback. Set SESSION_SECRET before going to production!');
 }
 
 app.set('trust proxy', 1);

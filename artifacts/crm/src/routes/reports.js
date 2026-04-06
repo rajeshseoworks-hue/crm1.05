@@ -117,9 +117,19 @@ router.get('/admin', requireAdmin, async (req, res) => {
   const staffId = req.query.staff_id || null;
 
   let projectStats = [];
-  if (!staffId && !managerId) {
-    const pWhere = projectId ? 'WHERE p.id = ?' : 'WHERE 1=1';
-    const pParams = projectId ? [projectId] : [];
+  if (!staffId) {
+    // Build project filter: narrow by specific project, or by manager's assigned project
+    const pConditions = [];
+    const pParams = [];
+    if (projectId) {
+      pConditions.push('p.id = ?');
+      pParams.push(projectId);
+    }
+    if (managerId) {
+      pConditions.push('p.manager_id = ?');
+      pParams.push(managerId);
+    }
+    const pWhere = pConditions.length ? 'WHERE ' + pConditions.join(' AND ') : 'WHERE 1=1';
     projectStats = await query(`
       SELECT p.id, p.name,
         COUNT(DISTINCT CASE WHEN DATE(l.created_at) BETWEEN ? AND ? THEN l.id END) as new_leads,
@@ -137,18 +147,23 @@ router.get('/admin', requireAdmin, async (req, res) => {
   const selectedStaff = staffId ? await queryOne("SELECT id, name FROM users WHERE id = ? AND role = 'staff'", [staffId]) : null;
   const selectedStaffMetrics = selectedStaff ? await getStaffMetrics(selectedStaff.id, customDateFrom, customDateTo) : null;
 
+  // Scope staff list based on manager or project filters
   let filteredStaff = allStaff;
-  if (managerId) filteredStaff = await query("SELECT id, name FROM users WHERE role='staff' AND manager_id=? AND status='active' ORDER BY name", [managerId]);
-  if (projectId) {
+  if (managerId) {
+    filteredStaff = await query("SELECT id, name FROM users WHERE role='staff' AND manager_id=? AND status='active' ORDER BY name", [managerId]);
+  } else if (projectId) {
     const mgr = await queryOne('SELECT manager_id FROM projects WHERE id = ?', [projectId]);
     if (mgr && mgr.manager_id) filteredStaff = await query("SELECT id, name FROM users WHERE role='staff' AND manager_id=? AND status='active' ORDER BY name", [mgr.manager_id]);
   }
+  // Validate selectedStaff is within the filtered staff scope (when manager/project filter is active)
+  const scopedSelectedStaff = selectedStaff && filteredStaff.find(s => String(s.id) === String(selectedStaff.id)) ? selectedStaff : (managerId || projectId ? null : selectedStaff);
+  const scopedSelectedStaffMetrics = scopedSelectedStaff ? await getStaffMetrics(scopedSelectedStaff.id, customDateFrom, customDateTo) : null;
 
   res.render('reports/admin', {
     title: 'Reports',
     period, dateFrom: customDateFrom, dateTo: customDateTo,
     projects, managers, allStaff: filteredStaff,
-    projectStats, selectedStaff, selectedStaffMetrics,
+    projectStats, selectedStaff: scopedSelectedStaff, selectedStaffMetrics: scopedSelectedStaffMetrics,
     filters: { project_id: projectId, manager_id: managerId, staff_id: staffId, date_from: customDateFrom, date_to: customDateTo }
   });
 });
