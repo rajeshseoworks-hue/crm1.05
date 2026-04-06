@@ -1,0 +1,32 @@
+kind = "web"
+previewPath = "/"
+title = "Real Estate CRM"
+version = "1.0.0"
+id = "artifacts/crm"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "Real Estate CRM"
+paths = [ "/" ]
+localPort = 22444
+
+[services.development]
+run = "node /home/runner/workspace/artifacts/crm/src/index.js"
+
+[services.production]
+
+[services.production.run]
+args = ["node", "artifacts/crm/src/index.js"]
+
+[services.production.run.env]
+NODE_ENV = "production"
+
+[services.env]
+PORT = "22444"
+DB_CLIENT = "pg"
+SESSION_SECRET = "dev-secret-recrm-2024"
+NODE_ENV = "development"
