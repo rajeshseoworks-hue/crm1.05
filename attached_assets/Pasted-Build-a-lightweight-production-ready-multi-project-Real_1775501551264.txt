@@ -1,0 +1,800 @@
+Build a lightweight, production-ready, multi-project Real Estate Leads Management CRM for a sales company.
+
+IMPORTANT CONTEXT:
+- This app will be hosted on Hostinger shared hosting / web app hosting.
+- Hosting environment is lightweight, so DO NOT build anything heavy.
+- Use a stack that is simple, stable, and easy to deploy on Hostinger.
+- The app must be optimized for low server usage and easy maintenance.
+- This is NOT a SaaS app and NOT a multi-company product.
+- This is a single-company internal CRM for real estate lead management.
+
+STRICT TECH STACK:
+- Backend: Node.js + Express
+- Frontend: EJS server-rendered templates OR very lightweight frontend only
+- Database: MySQL
+- Styling: Bootstrap 5 or simple custom CSS
+- Authentication: Session-based login using express-session
+- ORM: Avoid heavy ORM if possible; use mysql2 or a very lightweight approach
+- File structure must be clean and deployment-ready
+- No Docker
+- No WebSockets
+- No Redis
+- No MongoDB
+- No Firebase
+- No SSR frameworks like Next.js
+- No React/Vite frontend unless absolutely required; prefer lightweight server-rendered app
+- No unnecessary animations
+- No unnecessary third-party dashboard kits
+- No complex background workers
+- No bulky notification engines
+- No real-time live sync
+- No overly advanced logging systems
+- Keep the app simple, stable, fast, and modular
+
+PROJECT GOAL:
+Create a project-based real estate leads CRM where:
+- There are multiple projects
+- Each project has its own team
+- Each team has one manager and multiple staff members
+- Admin can see everything
+- Manager can only see their project/team
+- Staff can only see their own assigned leads
+- Dashboard can remain common for all roles, but data visibility changes by role
+- Lead table must support project-wise custom fields
+- Filters and reporting must be strong and practical
+- Staff daily performance must be auto-generated from lead activity
+- Admin must be able to inspect any staff member’s daily / weekly / monthly performance
+
+PROJECTS TO SUPPORT INITIALLY:
+1. Green Villa 2
+2. Paradise Plaza
+3. Srishti Heights
+4. Farmhouse
+5. Royal Paradise Plots
+
+CORE BUSINESS RULE:
+This CRM is for internal sales operations.
+Main flow:
+Lead comes in → Project selected → Assigned to team/staff → Follow-up happens → Visit planned/done → Booking / closure tracked
+
+DO NOT ADD THESE EXTRA FEATURES:
+- No payment gateway
+- No customer login portal
+- No call recording
+- No WhatsApp API engine inside app
+- No chatbot
+- No bulk email engine
+- No marketing automation
+- No social media scheduler
+- No AI features
+- No complex analytics engine
+- No unnecessary charts beyond basic summaries
+- No multi-language complexity right now
+- No inventory booking engine
+- No advanced accounting
+- No document OCR
+- No role designer
+- No drag-drop builder
+- No multi-tenant architecture
+
+ONLY BUILD WHAT IS REQUIRED BELOW.
+
+==================================================
+1. USER ROLES AND ACCESS CONTROL
+==================================================
+
+Create exactly 3 roles:
+
+1) Admin
+- Can see all projects
+- Can see all teams
+- Can see all managers
+- Can see all staff
+- Can see all leads
+- Can assign/reassign leads
+- Can create/edit projects
+- Can define project-wise custom fields
+- Can view reports of any staff, manager, or project
+- Can view daily / weekly / monthly performance of any staff
+- Can apply filters across all data
+
+2) Manager
+- Can only access their assigned project(s)
+- Can see all leads of their own project/team
+- Can see all staff under them
+- Can assign/reassign leads to their team members
+- Can view team performance reports
+- Can view project-specific leads and follow-up status
+- Cannot access other managers’ projects
+
+3) Staff
+- Can only see leads assigned to them
+- Can update lead status
+- Can add remarks
+- Can set next follow-up date/time
+- Can mark visit planned / visit done
+- Can use call and WhatsApp action buttons
+- Can see their own daily, weekly, monthly performance
+
+ACCESS CONTROL MUST BE STRICT.
+
+==================================================
+2. AUTHENTICATION
+==================================================
+
+Build simple login/logout system:
+- Email + password login
+- Passwords must be hashed securely
+- Session-based authentication
+- Protected routes
+- Unauthorized access should redirect to login
+- Simple forgot password is optional; skip if it adds complexity
+
+==================================================
+3. COMMON DASHBOARD
+==================================================
+
+Dashboard structure can be same for all users, but data should depend on role.
+
+Dashboard cards:
+- New Leads
+- Today’s Follow-up
+- Due Follow-up
+- HOT Clients
+- Visit Prospects
+- Visit Done
+- Bookings
+
+Dashboard rules:
+- Admin sees combined totals of all accessible data
+- Manager sees totals for only their project/team
+- Staff sees totals for only their own leads
+
+Keep dashboard simple and lightweight.
+Do not build heavy analytics.
+Small summary cards and maybe one simple table of recent leads / due follow-ups is enough.
+
+==================================================
+4. PROJECT MANAGEMENT
+==================================================
+
+Admin should be able to:
+- Create project
+- Edit project
+- Activate/deactivate project
+- Assign a manager to project
+- Associate staff members with project
+- Define project-specific custom lead fields
+
+Each project record should have:
+- Project Name
+- Project Code / Slug
+- Status (active/inactive)
+- Assigned Manager
+- Created Date
+
+Initial projects should be seeded:
+- Green Villa 2
+- Paradise Plaza
+- Srishti Heights
+- Farmhouse
+- Royal Paradise Plots
+
+==================================================
+5. TEAM MANAGEMENT
+==================================================
+
+Admin should be able to:
+- Create user
+- Assign role
+- Assign project
+- Assign manager
+- Activate/deactivate account
+
+Manager should be able to:
+- View their team members
+- See lead counts of each team member
+- Assign and reassign leads among their team
+
+User fields:
+- Name
+- Email
+- Phone
+- Password
+- Role
+- Project ID
+- Manager ID (for staff)
+- Status
+- Created At
+
+==================================================
+6. LEAD MANAGEMENT – CORE MODULE
+==================================================
+
+Lead table must include common fields plus project-specific fields.
+
+COMMON LEAD FIELDS:
+- Lead ID
+- Lead Date
+- Full Name
+- Mobile Number
+- Alternate Number (optional)
+- Project
+- Source
+- Assigned To
+- Status
+- Next Follow-up Date
+- Next Follow-up Time
+- Last Remark
+- City (optional)
+- Budget (common optional field)
+- Created At
+- Updated At
+
+LEAD STATUS OPTIONS:
+- New Lead
+- Contacted
+- Interested
+- Not Interested
+- HOT Client
+- Visit Planned
+- Visit Done
+- Booked
+
+These statuses must be fixed and common across projects.
+
+LEAD SOURCE OPTIONS:
+- Meta Ads
+- Website
+- WhatsApp
+- Manual
+- Referral
+
+Allow Admin to add more lead sources if simple to implement.
+
+==================================================
+7. PROJECT-WISE CUSTOM FIELDS
+==================================================
+
+This is a very important feature.
+
+The CRM must support project-specific custom lead fields.
+
+RULE:
+- Dashboard remains common
+- Lead form and lead detail page should show relevant project-specific fields
+- When project is selected, only that project’s configured custom fields should appear
+
+Implement this in a lightweight way.
+
+Recommended implementation:
+- Table for custom field definitions per project
+- Table for lead custom field values
+OR
+- JSON storage in MySQL if implemented carefully and simply
+But the UI must be clean and manageable.
+
+INITIAL PROJECT-SPECIFIC FIELD SETS:
+
+A) Green Villa 2
+- Villa Type
+- Configuration (3 BHK / 4 BHK)
+- Budget Range
+- Site Visit Interest
+- Registry / Loan Query
+
+B) Paradise Plaza
+- Unit Type (Studio / Shop)
+- Studio Size
+- Studio Price
+- Rental Interest
+- Investment Purpose
+
+C) Srishti Heights
+- Property Requirement
+- Configuration (2 BHK / 3 BHK)
+- Budget Range
+- Floor Preference
+- End Use / Investment
+
+D) Farmhouse
+- Plot Size (500 sq yd / 1000 sq yd / custom)
+- Purpose (Personal Use / Weekend Use / Investment)
+- Budget Range
+- Location Preference
+
+E) Royal Paradise Plots
+- Plot Size
+- Budget Range
+- Registry Query
+- Timeline to Buy
+
+Admin should be able to manage these custom fields from panel:
+- Add field
+- Edit field
+- Set field type (text, select, number, textarea)
+- Set field label
+- Set project mapping
+- Activate/deactivate field
+
+Keep this admin screen simple.
+
+==================================================
+8. LEADS TABLE AND FILTERS
+==================================================
+
+This is one of the most important modules.
+
+Leads table must have filters:
+- Status
+- Project
+- Assigned Staff
+- Manager
+- Source
+- Date Range
+- Follow-up Type
+
+FOLLOW-UP FILTER OPTIONS:
+- Today Follow-up
+- Due Follow-up
+- Tomorrow Follow-up
+- Old Follow-up
+- No Follow-up
+
+STATUS FILTER OPTIONS:
+- New Lead
+- Contacted
+- Interested
+- Not Interested
+- HOT Client
+- Visit Planned
+- Visit Done
+- Booked
+
+Role-wise behavior:
+- Admin sees all filters
+- Manager sees only relevant team/project filter results
+- Staff sees only their own leads, but can still filter their assigned leads by status/follow-up/date/project if applicable
+
+Table actions per row:
+- View
+- Edit
+- Add Remark
+- Set Follow-up
+- Call
+- WhatsApp
+
+Call button:
+- tel: link
+WhatsApp button:
+- wa.me link with phone number
+Do not build WhatsApp API backend.
+Only open WhatsApp message window/link.
+
+Pagination is required.
+Search by name/phone is required.
+
+==================================================
+9. LEAD DETAIL PAGE
+==================================================
+
+Lead detail page should include:
+
+A) Basic Details
+- Name
+- Phone
+- Project
+- Source
+- Assigned Staff
+- Status
+
+B) Project-Specific Requirement Fields
+Show custom fields based on project
+
+C) Follow-up Section
+- Current Status
+- Next Follow-up Date
+- Next Follow-up Time
+- Last Remark
+
+D) Visit Section
+- Visit Planned?
+- Visit Date
+- Visit Time
+- Visit Owner
+- Visited By
+- Visit Feedback
+- Visit Status
+
+E) Activity Timeline / History
+Track and show:
+- Lead created
+- Assigned/reassigned
+- Status changed
+- Follow-up updated
+- Remark added
+- Visit planned
+- Visit done
+
+This timeline should be simple and text-based, not fancy.
+
+==================================================
+10. FOLLOW-UP MANAGEMENT
+==================================================
+
+Follow-up tracking is critical.
+
+Each lead should support:
+- Next Follow-up Date
+- Next Follow-up Time
+- Remark
+- Follow-up action history
+
+Follow-up actions should be logged in history.
+
+Add easy quick filters for:
+- Today Follow-up
+- Due Follow-up
+- No Follow-up
+- Old Follow-up
+
+Staff should easily open due leads and update status.
+
+==================================================
+11. VISIT MANAGEMENT
+==================================================
+
+Simple visit tracking is required.
+
+Fields:
+- Visit Planned (yes/no)
+- Visit Date
+- Visit Time
+- Visit Owner
+- Visited By
+- Visit Feedback
+- Visit Status (planned/done/cancelled if needed)
+
+Visit-related status can sync with main status:
+- Visit Planned
+- Visit Done
+
+Visit filters:
+- Visit Planned
+- Visit Today
+- Visit Done
+
+Keep it simple and internal-use only.
+
+==================================================
+12. STAFF PERFORMANCE REPORTING
+==================================================
+
+This must be AUTO-GENERATED from lead activity.
+Do NOT build manual reporting.
+
+Staff should be able to see their own:
+- Daily report
+- Weekly report
+- Monthly report
+
+Metrics required:
+- Fresh Leads Assigned
+- Fresh Leads Called / Acted On
+- Old Follow-ups Done
+- Interested Clients
+- Not Interested
+- HOT Clients
+- Visits Planned
+- Visits Done
+- Bookings
+
+IMPORTANT LOGIC:
+Use lead actions and status updates to calculate counts.
+If exact call tracking is not possible, use a practical proxy:
+- “Fresh Leads Called / Acted On” = fresh leads updated by staff that day
+- “Old Follow-ups Done” = old leads with follow-up/status/remark updated that day
+
+This is acceptable and lightweight.
+
+==================================================
+13. MANAGER REPORTING
+==================================================
+
+Manager must be able to view:
+- Team performance for today
+- Team performance for this week
+- Team performance for this month
+
+Manager should be able to filter by staff member and see:
+- Fresh Leads Assigned
+- Fresh Leads Called / Acted On
+- Old Follow-ups Done
+- Interested
+- Not Interested
+- HOT Clients
+- Visits Planned
+- Visits Done
+- Bookings
+
+Manager should also see simple team summary table.
+
+==================================================
+14. ADMIN REPORTING
+==================================================
+
+Admin must be able to:
+- View any staff member’s report
+- View any manager’s team report
+- View project-wise performance
+- Filter by date range
+- See daily / weekly / monthly reports
+
+Required admin report filters:
+- Project
+- Manager
+- Staff
+- Date Range
+- Status (optional)
+- Source (optional)
+
+Admin must have a “View Staff Performance” screen where admin can choose any staff member and see:
+- Today performance
+- This week performance
+- This month performance
+
+This does NOT need to literally impersonate the staff account.
+A report view is enough.
+But it should show the same data logic as the staff performance screen.
+
+==================================================
+15. ASSIGNMENT AND REASSIGNMENT
+==================================================
+
+Lead assignment should support:
+- Admin assigning lead to manager/staff
+- Manager assigning lead to their team member
+- Reassignment by admin or manager
+
+Keep assignment simple.
+Do not build complex round-robin unless easy and stable.
+Manual assignment is enough for version 1.
+
+==================================================
+16. NOTIFICATIONS
+==================================================
+
+Keep notifications minimal and internal.
+
+Required:
+- Dashboard cards showing due counts
+- Optional simple reminder indicator in leads list for overdue follow-ups
+
+Do NOT build email notification engine.
+Do NOT build SMS notification system.
+Do NOT build push notifications right now.
+
+==================================================
+17. REQUIRED PAGES / ROUTES
+==================================================
+
+Build the following main pages:
+
+Public:
+- Login page
+
+Admin:
+- Dashboard
+- Projects list
+- Add/Edit Project
+- Users list
+- Add/Edit User
+- Leads list
+- Add/Edit Lead
+- Lead detail page
+- Custom fields management
+- Reports dashboard
+- Staff performance report page
+- Manager/team performance page
+
+Manager:
+- Dashboard
+- My team
+- Leads list
+- Lead detail page
+- Assign/reassign lead
+- Team reports
+
+Staff:
+- Dashboard
+- My leads
+- Lead detail page
+- My daily/weekly/monthly performance
+
+Shared:
+- Profile page
+- Change password
+- Logout
+
+==================================================
+18. DATABASE DESIGN
+==================================================
+
+Create a clean MySQL schema with appropriate tables.
+
+Suggested tables:
+- users
+- projects
+- leads
+- lead_custom_fields
+- lead_custom_field_values
+- lead_activity_logs
+- lead_visits
+- lead_followups (optional if separate needed)
+- lead_sources (optional simple static table)
+- user_sessions if needed by session store
+- project_team_map if needed
+- manager_staff_map if needed
+
+At minimum, include whatever is necessary for a clean, stable implementation.
+
+Use proper foreign keys where practical.
+Keep schema simple.
+
+==================================================
+19. UI / UX REQUIREMENTS
+==================================================
+
+The UI should be:
+- Clean
+- Professional
+- Simple
+- Fast
+- Internal/admin style
+- Mobile-friendly enough for basic use, but primarily desktop optimized
+
+Do NOT make it fancy.
+No dark complex themes.
+Use a clean admin layout.
+Focus on usability and speed.
+
+==================================================
+20. HOSTINGER DEPLOYMENT COMPATIBILITY
+==================================================
+
+This is mandatory.
+
+The app must be easy to deploy on Hostinger shared/web-app hosting.
+
+Requirements:
+- Must run with Node.js + MySQL
+- Must support .env configuration
+- Must include environment variables for:
+  - PORT
+  - DB_HOST
+  - DB_PORT
+  - DB_NAME
+  - DB_USER
+  - DB_PASSWORD
+  - SESSION_SECRET
+- Must include package.json start script
+- Must include SQL schema file
+- Must include setup instructions
+- Must include Hostinger deployment instructions
+- Must avoid any feature requiring special server services not available on basic shared hosting
+
+==================================================
+21. SEED DATA
+==================================================
+
+Create seed data for:
+- One admin user
+- 5 projects
+- Sample managers
+- Sample staff
+- Sample custom fields for each project
+- Some sample leads for testing
+
+Also provide credentials in README clearly for local testing.
+
+==================================================
+22. SECURITY / STABILITY
+==================================================
+
+Required:
+- Password hashing
+- Input validation
+- SQL injection prevention
+- Role-based access control
+- CSRF protection if practical and lightweight
+- Flash messages for success/error
+- Graceful error pages
+
+Keep code organized and simple.
+Do not over-engineer.
+
+==================================================
+23. DELIVERABLES
+==================================================
+
+I want the project delivered as a complete codebase with:
+
+1. Full folder structure
+2. Working source code
+3. SQL schema / migration file
+4. Seed data script
+5. .env.example
+6. README.md
+7. Hostinger deployment guide
+8. Clear explanation of:
+   - which files do what
+   - where custom fields logic is handled
+   - where role access is handled
+   - where reporting logic is handled
+
+IMPORTANT:
+At the end, return the FULL FILE PATHS of all files that need to be uploaded or edited on the server.
+
+Also return:
+- final folder structure
+- install steps
+- local run steps
+- production deployment steps for Hostinger
+
+==================================================
+24. WHAT NOT TO DO
+==================================================
+
+Do not add any feature that is not explicitly requested.
+Do not convert this into a heavy SaaS CRM.
+Do not make it over-engineered.
+Do not use unnecessary libraries.
+Do not use heavy frontend frameworks unless unavoidable.
+Do not build APIs that are not needed.
+Do not create hidden extra modules.
+Do not add dummy modules like finance/accounts/support/inventory unless asked.
+Do not add advanced lead scoring.
+Do not add AI recommendations.
+Do not add live chat.
+Do not add telephony integrations.
+Do not add webhook engines unless very basic and optional.
+
+==================================================
+25. BUILD APPROACH
+==================================================
+
+Please build this in a modular but simple way.
+
+Suggested order:
+1. Authentication + roles
+2. Projects + users
+3. Leads base module
+4. Custom fields by project
+5. Follow-up + visit
+6. Filters
+7. Reports
+8. Seed data
+9. README + deployment guide
+
+==================================================
+26. OUTPUT FORMAT I WANT FROM YOU
+==================================================
+
+After building, respond with:
+
+A) What was built
+B) Final tech stack used
+C) Database tables created
+D) Route/page list
+E) File/folder structure
+F) Full file paths of important files
+G) How to run locally
+H) How to deploy on Hostinger
+I) Default login credentials
+J) Anything intentionally skipped to keep it lightweight
+
+Do not be vague.
+Do not summarize only.
+Be specific and practical.
+
+Build the app now.
