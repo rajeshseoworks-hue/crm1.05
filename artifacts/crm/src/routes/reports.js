@@ -82,8 +82,9 @@ router.get('/team', requireManagerOrAdmin, async (req, res) => {
     teamMetrics.push({ ...staff, ...m });
   }
 
-  const selectedStaffMetrics = staffId ? await getStaffMetrics(staffId, dateFrom, dateTo) : null;
-  const selectedStaff = staffId ? staffList.find(s => s.id == staffId) : null;
+  // Only compute detailed metrics for staff that belong to the allowed staffList
+  const selectedStaff = staffId ? staffList.find(s => String(s.id) === String(staffId)) : null;
+  const selectedStaffMetrics = selectedStaff ? await getStaffMetrics(selectedStaff.id, dateFrom, dateTo) : null;
 
   const managers = user.role === 'admin' ? await query("SELECT id, name FROM users WHERE role='manager' AND status='active' ORDER BY name") : [];
 
@@ -132,8 +133,9 @@ router.get('/admin', requireAdmin, async (req, res) => {
     `, [customDateFrom, customDateTo, ...pParams]);
   }
 
-  const selectedStaffMetrics = staffId ? await getStaffMetrics(staffId, customDateFrom, customDateTo) : null;
-  const selectedStaff = staffId ? await queryOne('SELECT id, name FROM users WHERE id = ?', [staffId]) : null;
+  // Validate that staff_id refers to an actual staff user before computing metrics
+  const selectedStaff = staffId ? await queryOne("SELECT id, name FROM users WHERE id = ? AND role = 'staff'", [staffId]) : null;
+  const selectedStaffMetrics = selectedStaff ? await getStaffMetrics(selectedStaff.id, customDateFrom, customDateTo) : null;
 
   let filteredStaff = allStaff;
   if (managerId) filteredStaff = await query("SELECT id, name FROM users WHERE role='staff' AND manager_id=? AND status='active' ORDER BY name", [managerId]);

@@ -35,6 +35,10 @@ function requireStaff(req, res, next) {
     req.flash('error', 'Please log in to access this page.');
     return res.redirect('/auth/login');
   }
+  if (req.session.user.role !== 'staff') {
+    req.flash('error', 'Access denied. Staff only.');
+    return res.redirect('/dashboard');
+  }
   next();
 }
 

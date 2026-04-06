@@ -5,7 +5,6 @@ const methodOverride = require('method-override');
 const path = require('path');
 const csrf = require('csurf');
 const ejs = require('ejs');
-const fs = require('fs');
 
 const authRoutes = require('./routes/auth');
 const dashboardRoutes = require('./routes/dashboard');
@@ -23,16 +22,13 @@ app.set('views', path.join(__dirname, 'views'));
 
 // Custom render that wraps content in layout (skip for auth views)
 const layoutPath = path.join(__dirname, 'views', 'layouts', 'main.ejs');
-const _render = express.response.render;
 app.use((req, res, next) => {
   const originalRender = res.render.bind(res);
   res.render = function(view, data, cb) {
     const viewData = Object.assign({}, res.locals, data || {});
-    // Auth views render standalone (no layout)
     if (view.startsWith('auth/') || view === 'error') {
       return originalRender(view, viewData, cb);
     }
-    // Render inner view first, then wrap in layout
     const viewFile = path.join(__dirname, 'views', view + '.ejs');
     ejs.renderFile(viewFile, viewData, {}, (err, body) => {
       if (err) {
