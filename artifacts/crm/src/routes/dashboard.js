@@ -43,6 +43,48 @@ router.get('/', requireAuth, async (req, res) => {
     `;
     const dueLeads = await query(dueSql, [...baseParams, today]);
 
+    let projectCards = [];
+
+    if (user.role === 'admin') {
+      const projects = await query("SELECT id, name FROM projects WHERE status = 'active' ORDER BY name ASC", []);
+
+      const projectStatPromises = projects.map(async (proj) => {
+        const pw = 'WHERE l.project_id = ?';
+        const pp = [proj.id];
+        const [pNew, pContacted, pInterested, pNotInterested, pHot, pVisitPlanned, pVisitDone, pBooked, pDue, pTodayFu, pTotal] = await Promise.all([
+          query(`SELECT COUNT(*) as cnt FROM leads l ${pw} AND l.status = 'New Lead'`, pp),
+          query(`SELECT COUNT(*) as cnt FROM leads l ${pw} AND l.status = 'Contacted'`, pp),
+          query(`SELECT COUNT(*) as cnt FROM leads l ${pw} AND l.status = 'Interested'`, pp),
+          query(`SELECT COUNT(*) as cnt FROM leads l ${pw} AND l.status = 'Not Interested'`, pp),
+          query(`SELECT COUNT(*) as cnt FROM leads l ${pw} AND l.status = 'HOT Client'`, pp),
+          query(`SELECT COUNT(*) as cnt FROM leads l ${pw} AND l.status = 'Visit Planned'`, pp),
+          query(`SELECT COUNT(*) as cnt FROM leads l ${pw} AND l.status = 'Visit Done'`, pp),
+          query(`SELECT COUNT(*) as cnt FROM leads l ${pw} AND l.status = 'Booked'`, pp),
+          query(`SELECT COUNT(*) as cnt FROM leads l ${pw} AND l.next_followup_date < ? AND l.next_followup_date IS NOT NULL`, [...pp, today]),
+          query(`SELECT COUNT(*) as cnt FROM leads l ${pw} AND DATE(l.next_followup_date) = ?`, [...pp, today]),
+          query(`SELECT COUNT(*) as cnt FROM leads l ${pw}`, pp),
+        ]);
+
+        return {
+          id: proj.id,
+          name: proj.name,
+          newLeads: pNew[0].cnt,
+          contacted: pContacted[0].cnt,
+          interested: pInterested[0].cnt,
+          notInterested: pNotInterested[0].cnt,
+          hotClients: pHot[0].cnt,
+          visitPlanned: pVisitPlanned[0].cnt,
+          visitDone: pVisitDone[0].cnt,
+          booked: pBooked[0].cnt,
+          dueFollowup: pDue[0].cnt,
+          todayFollowup: pTodayFu[0].cnt,
+          total: pTotal[0].cnt,
+        };
+      });
+
+      projectCards = await Promise.all(projectStatPromises);
+    }
+
     res.render('dashboard/index', {
       title: 'Dashboard',
       stats: {
@@ -54,12 +96,13 @@ router.get('/', requireAuth, async (req, res) => {
         visitDone: visitDone[0].cnt,
         bookings: bookings[0].cnt,
       },
-      dueLeads
+      dueLeads,
+      projectCards
     });
   } catch (err) {
     console.error('Dashboard error:', err);
     req.flash('error', 'Failed to load dashboard.');
-    res.render('dashboard/index', { title: 'Dashboard', stats: {}, dueLeads: [] });
+    res.render('dashboard/index', { title: 'Dashboard', stats: {}, dueLeads: [], projectCards: [] });
   }
 });
 

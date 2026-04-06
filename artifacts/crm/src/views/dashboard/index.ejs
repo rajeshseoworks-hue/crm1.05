@@ -17,7 +17,10 @@ const dashCards = [
   { href: '/leads?status=Visit+Done', icon: 'bi-check-circle-fill', bg: '#ccfbf1', color: '#0d9488', value: stats.visitDone || 0, label: 'Visit Done' },
   { href: '/leads?status=Booked', icon: 'bi-trophy-fill', bg: '#d1fae5', color: '#059669', value: stats.bookings || 0, label: 'Bookings' }
 ];
+
+const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d9488','#d97706','#dc2626'];
 %>
+
 <div class="row g-2 g-md-3 mb-4">
   <% dashCards.forEach(c => { %>
   <div class="col-6 col-md-4 col-lg-3">
@@ -31,6 +34,67 @@ const dashCards = [
   </div>
   <% }); %>
 </div>
+
+<% if (typeof projectCards !== 'undefined' && projectCards && projectCards.length) { %>
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h6 style="font-weight:700; color:var(--text-primary); margin:0;">Project Overview</h6>
+  <a href="/projects" class="btn btn-sm btn-outline-secondary" style="font-size:.75rem;">All Projects</a>
+</div>
+
+<div class="row g-2 g-md-3 mb-4">
+  <% projectCards.forEach((proj, idx) => {
+    const accent = projectColors[idx % projectColors.length];
+    const pq = 'project_id=' + proj.id;
+
+    const projStats = [
+      { label: 'Total', value: proj.total, href: '/leads?' + pq, icon: 'bi-collection-fill', bg: '#f1f5f9', color: '#475569' },
+      { label: 'New', value: proj.newLeads, href: '/leads?' + pq + '&status=New+Lead', icon: 'bi-person-plus-fill', bg: '#dbeafe', color: '#2563eb' },
+      { label: 'Contacted', value: proj.contacted, href: '/leads?' + pq + '&status=Contacted', icon: 'bi-telephone-fill', bg: '#fef3c7', color: '#d97706' },
+      { label: 'Interested', value: proj.interested, href: '/leads?' + pq + '&status=Interested', icon: 'bi-hand-thumbs-up-fill', bg: '#d1fae5', color: '#059669' },
+      { label: 'HOT', value: proj.hotClients, href: '/leads?' + pq + '&status=HOT+Client', icon: 'bi-fire', bg: '#fed7aa', color: '#ea580c' },
+      { label: 'Due F/U', value: proj.dueFollowup, href: '/leads?' + pq + '&followup_type=due', icon: 'bi-exclamation-circle-fill', bg: '#fce7f3', color: '#db2777' },
+      { label: "Today's F/U", value: proj.todayFollowup, href: '/leads?' + pq + '&followup_type=today', icon: 'bi-calendar-check-fill', bg: '#fef9c3', color: '#a16207' },
+      { label: 'V. Planned', value: proj.visitPlanned, href: '/leads?' + pq + '&status=Visit+Planned', icon: 'bi-geo-alt-fill', bg: '#e0e7ff', color: '#4f46e5' },
+      { label: 'V. Done', value: proj.visitDone, href: '/leads?' + pq + '&status=Visit+Done', icon: 'bi-check-circle-fill', bg: '#ccfbf1', color: '#0d9488' },
+      { label: 'Booked', value: proj.booked, href: '/leads?' + pq + '&status=Booked', icon: 'bi-trophy-fill', bg: '#d1fae5', color: '#065f46' },
+    ];
+  %>
+  <div class="col-12 col-md-6">
+    <div class="card project-overview-card" style="overflow:hidden;">
+      <div class="card-header d-flex align-items-center justify-content-between" style="border-left:4px solid <%= accent %>;">
+        <div class="d-flex align-items-center gap-2">
+          <div style="width:32px;height:32px;border-radius:8px;background:<%= accent %>15;color:<%= accent %>;display:flex;align-items:center;justify-content:center;font-size:.9rem;">
+            <i class="bi bi-buildings"></i>
+          </div>
+          <div>
+            <div style="font-weight:700; font-size:.9rem;"><%= proj.name %></div>
+            <div style="font-size:.68rem; color:#94a3b8;"><%= proj.total %> total leads</div>
+          </div>
+        </div>
+        <a href="/leads?project_id=<%= proj.id %>" class="btn btn-sm btn-outline-primary" style="font-size:.7rem; padding:2px 10px;">View All</a>
+      </div>
+      <div class="card-body" style="padding:.75rem;">
+        <div class="row g-1">
+          <% projStats.forEach(s => { %>
+          <div class="col-4 col-sm-4 col-lg-3">
+            <a href="<%= s.href %>" class="project-stat-item" style="text-decoration:none; display:flex; align-items:center; gap:.4rem; padding:.4rem .5rem; border-radius:8px; transition:background .15s; color:inherit;">
+              <div style="width:28px;height:28px;border-radius:6px;background:<%= s.bg %>;color:<%= s.color %>;display:flex;align-items:center;justify-content:center;font-size:.7rem;flex-shrink:0;">
+                <i class="bi <%= s.icon %>"></i>
+              </div>
+              <div style="min-width:0;">
+                <div style="font-weight:700; font-size:.95rem; line-height:1.1;"><%= s.value %></div>
+                <div style="font-size:.6rem; color:#94a3b8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><%= s.label %></div>
+              </div>
+            </a>
+          </div>
+          <% }); %>
+        </div>
+      </div>
+    </div>
+  </div>
+  <% }); %>
+</div>
+<% } %>
 
 <div class="card">
   <div class="card-header d-flex align-items-center justify-content-between">
@@ -98,3 +162,13 @@ const dashCards = [
     </div>
   </div>
 </div>
+
+<style>
+  .project-stat-item:hover { background: var(--body-bg); }
+  .project-overview-card .card-header { padding: .7rem .85rem; }
+  @media (max-width: 576px) {
+    .project-overview-card .card-body { padding: .5rem !important; }
+    .project-stat-item { padding: .3rem .35rem !important; }
+    .project-stat-item div:first-child { width: 24px !important; height: 24px !important; font-size: .6rem !important; }
+  }
+</style>
