@@ -1,34 +1,66 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
   <div></div>
-  <a href="/custom-fields/new" class="btn btn-primary"><i class="bi bi-plus"></i> New Field</a>
+  <a href="/custom-fields/new" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> New Field</a>
 </div>
+
 <div class="card">
-  <div class="table-responsive">
-    <table class="table table-hover mb-0" style="font-size:.88rem;">
-      <thead class="table-light">
-        <tr><th>Project</th><th>Label</th><th>Name</th><th>Type</th><th>Options</th><th>Order</th><th>Status</th><th>Actions</th></tr>
-      </thead>
-      <tbody>
-        <% fields.forEach(f => { %>
-          <tr>
-            <td><%= f.project_name %></td>
-            <td class="fw-semibold"><%= f.field_label %></td>
-            <td><code><%= f.field_name %></code></td>
-            <td><span class="badge bg-light text-dark"><%= f.field_type %></span></td>
-            <td><small class="text-muted"><%= f.options ? f.options.slice(0,30) + (f.options.length>30?'...':'') : '—' %></small></td>
-            <td><%= f.sort_order %></td>
-            <td><span class="badge <%= f.status==='active'?'bg-success':'bg-secondary' %>"><%= f.status %></span></td>
-            <td>
-              <a href="/custom-fields/<%= f.id %>/edit" class="btn btn-sm btn-outline-primary">Edit</a>
-              <form action="/custom-fields/<%= f.id %>/toggle" method="POST" class="d-inline">
-                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                <button class="btn btn-sm <%= f.status==='active'?'btn-outline-warning':'btn-outline-success' %>"><%= f.status==='active'?'Disable':'Enable' %></button>
-              </form>
-            </td>
-          </tr>
-        <% }); %>
-        <% if (!fields.length) { %><tr><td colspan="8" class="text-center text-muted py-4">No custom fields yet.</td></tr><% } %>
-      </tbody>
-    </table>
+  <div class="desktop-table">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead>
+          <tr><th>Project</th><th>Label</th><th>Name</th><th>Type</th><th>Options</th><th>Order</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          <% fields.forEach(f => { %>
+            <tr>
+              <td><%= f.project_name %></td>
+              <td class="fw-semibold"><%= f.field_label %></td>
+              <td><code style="font-size:.78rem;"><%= f.field_name %></code></td>
+              <td><span class="badge bg-light text-dark" style="font-size:.7rem;"><%= f.field_type %></span></td>
+              <td><small style="color:#94a3b8;"><%= f.options ? f.options.slice(0,30) + (f.options.length>30?'...':'') : '-' %></small></td>
+              <td><%= f.sort_order %></td>
+              <td><span class="badge <%= f.status==='active'?'bg-success':'bg-secondary' %>" style="font-size:.65rem;"><%= f.status %></span></td>
+              <td class="table-actions">
+                <a href="/custom-fields/<%= f.id %>/edit" class="btn btn-sm btn-outline-primary" style="font-size:.75rem;">Edit</a>
+                <form action="/custom-fields/<%= f.id %>/toggle" method="POST" class="d-inline">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button class="btn btn-sm <%= f.status==='active'?'btn-outline-warning':'btn-outline-success' %>" style="font-size:.75rem;"><%= f.status==='active'?'Disable':'Enable' %></button>
+                </form>
+              </td>
+            </tr>
+          <% }); %>
+          <% if (!fields.length) { %><tr><td colspan="8" class="empty-state"><i class="bi bi-sliders2"></i>No custom fields yet.</td></tr><% } %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="mobile-lead-card">
+    <div class="card-body p-2">
+      <% fields.forEach(f => { %>
+        <div class="lead-card-mobile">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <div class="lead-name"><%= f.field_label %></div>
+              <div class="lead-meta"><%= f.project_name %> &middot; <code style="font-size:.7rem;"><%= f.field_name %></code></div>
+            </div>
+            <div class="d-flex flex-column align-items-end gap-1">
+              <span class="badge bg-light text-dark" style="font-size:.6rem;"><%= f.field_type %></span>
+              <span class="badge <%= f.status==='active'?'bg-success':'bg-secondary' %>" style="font-size:.6rem;"><%= f.status %></span>
+            </div>
+          </div>
+          <div class="d-flex justify-content-end gap-1 mt-2">
+            <a href="/custom-fields/<%= f.id %>/edit" class="btn btn-sm btn-outline-primary" style="font-size:.7rem; padding:2px 8px;">Edit</a>
+            <form action="/custom-fields/<%= f.id %>/toggle" method="POST" class="d-inline">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-sm <%= f.status==='active'?'btn-outline-warning':'btn-outline-success' %>" style="font-size:.7rem; padding:2px 8px;"><%= f.status==='active'?'Disable':'Enable' %></button>
+            </form>
+          </div>
+        </div>
+      <% }); %>
+      <% if (!fields.length) { %>
+        <div class="empty-state"><i class="bi bi-sliders2"></i>No custom fields yet.</div>
+      <% } %>
+    </div>
   </div>
 </div>

@@ -1,34 +1,66 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
   <div></div>
-  <a href="/projects/new" class="btn btn-primary"><i class="bi bi-plus"></i> New Project</a>
+  <a href="/projects/new" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> New Project</a>
 </div>
+
 <div class="card">
-  <div class="table-responsive">
-    <table class="table table-hover mb-0">
-      <thead class="table-light">
-        <tr><th>Name</th><th>Slug</th><th>Manager</th><th>Status</th><th>Created</th><th>Actions</th></tr>
-      </thead>
-      <tbody>
-        <% projects.forEach(p => { %>
-          <tr>
-            <td class="fw-semibold"><%= p.name %></td>
-            <td><code><%= p.slug %></code></td>
-            <td><%= p.manager_name || '—' %></td>
-            <td><span class="badge <%= p.status === 'active' ? 'bg-success' : 'bg-secondary' %>"><%= p.status %></span></td>
-            <td><small><%= p.created_at ? String(p.created_at).slice(0,10) : '' %></small></td>
-            <td>
-              <a href="/projects/<%= p.id %>/edit" class="btn btn-sm btn-outline-primary">Edit</a>
+  <div class="desktop-table">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead>
+          <tr><th>Name</th><th>Slug</th><th>Manager</th><th>Status</th><th>Created</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          <% projects.forEach(p => { %>
+            <tr>
+              <td class="fw-semibold"><%= p.name %></td>
+              <td><code style="font-size:.78rem;"><%= p.slug %></code></td>
+              <td><%= p.manager_name || '-' %></td>
+              <td><span class="badge <%= p.status === 'active' ? 'bg-success' : 'bg-secondary' %>" style="font-size:.65rem;"><%= p.status %></span></td>
+              <td><small style="color:#94a3b8;"><%= p.created_at ? String(p.created_at).slice(0,10) : '' %></small></td>
+              <td class="table-actions">
+                <a href="/projects/<%= p.id %>/edit" class="btn btn-sm btn-outline-primary" style="font-size:.75rem;">Edit</a>
+                <form action="/projects/<%= p.id %>/toggle" method="POST" class="d-inline">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button class="btn btn-sm <%= p.status === 'active' ? 'btn-outline-warning' : 'btn-outline-success' %>" style="font-size:.75rem;">
+                    <%= p.status === 'active' ? 'Deactivate' : 'Activate' %>
+                  </button>
+                </form>
+              </td>
+            </tr>
+          <% }); %>
+          <% if (!projects.length) { %><tr><td colspan="6" class="empty-state"><i class="bi bi-buildings"></i>No projects yet.</td></tr><% } %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="mobile-lead-card">
+    <div class="card-body p-2">
+      <% projects.forEach(p => { %>
+        <div class="lead-card-mobile">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <div class="lead-name"><%= p.name %></div>
+              <div class="lead-meta"><%= p.manager_name || 'No manager' %></div>
+            </div>
+            <span class="badge <%= p.status === 'active' ? 'bg-success' : 'bg-secondary' %>" style="font-size:.65rem;"><%= p.status %></span>
+          </div>
+          <div class="d-flex justify-content-between align-items-center mt-2">
+            <small style="color:#94a3b8;"><%= p.created_at ? String(p.created_at).slice(0,10) : '' %></small>
+            <div class="d-flex gap-1">
+              <a href="/projects/<%= p.id %>/edit" class="btn btn-sm btn-outline-primary" style="font-size:.7rem; padding:2px 8px;">Edit</a>
               <form action="/projects/<%= p.id %>/toggle" method="POST" class="d-inline">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                <button class="btn btn-sm <%= p.status === 'active' ? 'btn-outline-warning' : 'btn-outline-success' %>">
-                  <%= p.status === 'active' ? 'Deactivate' : 'Activate' %>
-                </button>
+                <button class="btn btn-sm <%= p.status === 'active' ? 'btn-outline-warning' : 'btn-outline-success' %>" style="font-size:.7rem; padding:2px 8px;"><%= p.status === 'active' ? 'Deactivate' : 'Activate' %></button>
               </form>
-            </td>
-          </tr>
-        <% }); %>
-        <% if (!projects.length) { %><tr><td colspan="6" class="text-center text-muted py-4">No projects yet.</td></tr><% } %>
-      </tbody>
-    </table>
+            </div>
+          </div>
+        </div>
+      <% }); %>
+      <% if (!projects.length) { %>
+        <div class="empty-state"><i class="bi bi-buildings"></i>No projects yet.</div>
+      <% } %>
+    </div>
   </div>
 </div>

@@ -13,7 +13,8 @@ A complete, production-ready Real Estate Leads Management CRM built at `artifact
 - **DB (prod)**: MySQL (Hostinger) — uses `mysql2` by default
 - **Auth**: Session-based (express-session + bcrypt) with CSRF protection (csurf)
 - **Roles**: Admin / Manager / Staff with SQL-level scope enforcement
-- **Workflow**: "Real Estate CRM" runs on port 3000
+- **Workflow**: "artifacts/crm: Real Estate CRM" runs on port 22444
+- **UI**: Mobile-first design with bottom navigation bar, slide-out sidebar, card-based mobile layouts
 
 ### CRM Features
 

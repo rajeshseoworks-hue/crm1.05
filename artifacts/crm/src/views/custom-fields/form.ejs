@@ -1,3 +1,7 @@
+<div class="mb-3">
+  <a href="/custom-fields" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back</a>
+</div>
+
 <div class="row justify-content-center">
   <div class="col-lg-7">
     <div class="card">
@@ -5,23 +9,23 @@
         <form action="/custom-fields<%= field ? '/' + field.id : '' %>" method="POST">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <div class="mb-3">
-            <label class="form-label fw-semibold">Project <span class="text-danger">*</span></label>
+            <label class="form-label">Project <span class="text-danger">*</span></label>
             <select name="project_id" class="form-select" required>
               <option value="">-- Select Project --</option>
               <% projects.forEach(p => { %><option value="<%= p.id %>" <%= field && field.project_id==p.id?'selected':'' %>><%= p.name %></option><% }); %>
             </select>
           </div>
           <div class="mb-3">
-            <label class="form-label fw-semibold">Field Label <span class="text-danger">*</span></label>
+            <label class="form-label">Field Label <span class="text-danger">*</span></label>
             <input type="text" name="field_label" class="form-control" value="<%= field ? field.field_label : '' %>" required placeholder="e.g. Villa Type">
           </div>
           <div class="mb-3">
-            <label class="form-label fw-semibold">Field Name <span class="text-danger">*</span></label>
+            <label class="form-label">Field Name <span class="text-danger">*</span></label>
             <input type="text" name="field_name" class="form-control" value="<%= field ? field.field_name : '' %>" required placeholder="e.g. villa_type">
-            <small class="text-muted">Lowercase, underscores only. Used internally.</small>
+            <small style="color:#94a3b8; font-size:.72rem;">Lowercase, underscores only. Used internally.</small>
           </div>
           <div class="mb-3">
-            <label class="form-label fw-semibold">Field Type <span class="text-danger">*</span></label>
+            <label class="form-label">Field Type <span class="text-danger">*</span></label>
             <select name="field_type" class="form-select" required id="fieldType" onchange="toggleOptions()">
               <option value="text" <%= !field || field.field_type==='text'?'selected':'' %>>Text</option>
               <option value="select" <%= field && field.field_type==='select'?'selected':'' %>>Dropdown (Select)</option>
@@ -30,7 +34,7 @@
             </select>
           </div>
           <div class="mb-3" id="optionsDiv" style="<%= field && field.field_type==='select' ? '' : 'display:none;' %>">
-            <label class="form-label">Options (comma-separated, for dropdown)</label>
+            <label class="form-label">Options (comma-separated)</label>
             <input type="text" name="options" class="form-control" value="<%= field ? (field.options || '') : '' %>" placeholder="Option A, Option B, Option C">
           </div>
           <div class="mb-3">
@@ -45,7 +49,7 @@
             </select>
           </div>
           <div class="d-flex gap-2">
-            <button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i> <%= field ? 'Update' : 'Create' %> Field</button>
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check2 me-1"></i><%= field ? 'Update' : 'Create' %> Field</button>
             <a href="/custom-fields" class="btn btn-outline-secondary">Cancel</a>
           </div>
         </form>
@@ -55,7 +59,7 @@
 </div>
 <script>
 function toggleOptions() {
-  const t = document.getElementById('fieldType').value;
+  var t = document.getElementById('fieldType').value;
   document.getElementById('optionsDiv').style.display = t === 'select' ? '' : 'none';
 }
 </script>

@@ -4,54 +4,56 @@
   <% }); %>
 </div>
 
-<form method="GET" action="/reports/admin" class="card card-body py-2 mb-3">
-  <div class="row g-2 align-items-end">
-    <div class="col-sm-3">
-      <label class="form-label mb-1 small">Project</label>
-      <select name="project_id" class="form-select form-select-sm">
-        <option value="">All Projects</option>
-        <% projects.forEach(p => { %><option value="<%= p.id %>" <%= filters.project_id==p.id?'selected':'' %>><%= p.name %></option><% }); %>
-      </select>
-    </div>
-    <div class="col-sm-3">
-      <label class="form-label mb-1 small">Manager</label>
-      <select name="manager_id" class="form-select form-select-sm">
-        <option value="">All Managers</option>
-        <% managers.forEach(m => { %><option value="<%= m.id %>" <%= filters.manager_id==m.id?'selected':'' %>><%= m.name %></option><% }); %>
-      </select>
-    </div>
-    <div class="col-sm-3">
-      <label class="form-label mb-1 small">Staff</label>
-      <select name="staff_id" class="form-select form-select-sm">
-        <option value="">All Staff</option>
-        <% allStaff.forEach(s => { %><option value="<%= s.id %>" <%= filters.staff_id==s.id?'selected':'' %>><%= s.name %></option><% }); %>
-      </select>
-    </div>
-    <div class="col-sm-2">
-      <label class="form-label mb-1 small">Date From</label>
-      <input type="date" name="date_from" class="form-control form-control-sm" value="<%= filters.date_from || '' %>">
-    </div>
-    <div class="col-sm-2">
-      <label class="form-label mb-1 small">Date To</label>
-      <input type="date" name="date_to" class="form-control form-control-sm" value="<%= filters.date_to || '' %>">
-    </div>
-    <input type="hidden" name="period" value="<%= period %>">
-    <div class="col-sm-auto d-flex gap-1">
-      <button type="submit" class="btn btn-sm btn-primary">Apply</button>
-      <a href="/reports/admin" class="btn btn-sm btn-outline-secondary">Clear</a>
-    </div>
+<div class="card mb-3 filter-panel" id="adminFilterPanel">
+  <div class="card-body py-2 px-3">
+    <form method="GET" action="/reports/admin" class="row g-2 align-items-end">
+      <div class="col-6 col-sm-3">
+        <label class="form-label mb-1">Project</label>
+        <select name="project_id" class="form-select form-select-sm">
+          <option value="">All Projects</option>
+          <% projects.forEach(p => { %><option value="<%= p.id %>" <%= filters.project_id==p.id?'selected':'' %>><%= p.name %></option><% }); %>
+        </select>
+      </div>
+      <div class="col-6 col-sm-3">
+        <label class="form-label mb-1">Manager</label>
+        <select name="manager_id" class="form-select form-select-sm">
+          <option value="">All Managers</option>
+          <% managers.forEach(m => { %><option value="<%= m.id %>" <%= filters.manager_id==m.id?'selected':'' %>><%= m.name %></option><% }); %>
+        </select>
+      </div>
+      <div class="col-6 col-sm-3">
+        <label class="form-label mb-1">Staff</label>
+        <select name="staff_id" class="form-select form-select-sm">
+          <option value="">All Staff</option>
+          <% allStaff.forEach(s => { %><option value="<%= s.id %>" <%= filters.staff_id==s.id?'selected':'' %>><%= s.name %></option><% }); %>
+        </select>
+      </div>
+      <div class="col-6 col-sm-2">
+        <label class="form-label mb-1">Date From</label>
+        <input type="date" name="date_from" class="form-control form-control-sm" value="<%= filters.date_from || '' %>">
+      </div>
+      <div class="col-6 col-sm-2">
+        <label class="form-label mb-1">Date To</label>
+        <input type="date" name="date_to" class="form-control form-control-sm" value="<%= filters.date_to || '' %>">
+      </div>
+      <input type="hidden" name="period" value="<%= period %>">
+      <div class="col-12 col-sm-auto d-flex gap-1">
+        <button type="submit" class="btn btn-sm btn-primary">Apply</button>
+        <a href="/reports/admin" class="btn btn-sm btn-outline-secondary">Clear</a>
+      </div>
+    </form>
   </div>
-</form>
+</div>
 
 <% if (selectedStaff && selectedStaffMetrics) { %>
 <div class="card mb-3">
-  <div class="card-header fw-semibold">Staff Performance: <%= selectedStaff.name %> (<%= dateFrom %> to <%= dateTo %>)</div>
+  <div class="card-header">Staff Performance: <%= selectedStaff.name %> (<%= dateFrom %> to <%= dateTo %>)</div>
   <div class="card-body">
-    <div class="row g-3">
+    <div class="row g-2 g-md-3">
       <% [
-        { key:'freshAssigned', label:'Fresh Leads Assigned' },
-        { key:'freshActedOn', label:'Fresh Leads Acted On' },
-        { key:'oldFollowups', label:'Old Follow-ups Done' },
+        { key:'freshAssigned', label:'Fresh Assigned' },
+        { key:'freshActedOn', label:'Acted On' },
+        { key:'oldFollowups', label:'Follow-ups' },
         { key:'interested', label:'Interested' },
         { key:'notInterested', label:'Not Interested' },
         { key:'hotClients', label:'HOT Clients' },
@@ -59,9 +61,10 @@
         { key:'visitDone', label:'Visits Done' },
         { key:'bookings', label:'Bookings' },
       ].forEach(m => { %>
-        <div class="col-sm-4 col-md-3">
-          <div class="stat-card py-2">
-            <div><div class="stat-value"><%= selectedStaffMetrics[m.key] || 0 %></div><div class="stat-label"><%= m.label %></div></div>
+        <div class="col-4 col-md-3">
+          <div class="stat-card" style="flex-direction:column;text-align:center;gap:.25rem;padding:.75rem;">
+            <div class="stat-value" style="font-size:1.3rem;"><%= selectedStaffMetrics[m.key] || 0 %></div>
+            <div class="stat-label"><%= m.label %></div>
           </div>
         </div>
       <% }); %>
@@ -72,24 +75,42 @@
 
 <% if (projectStats && projectStats.length) { %>
 <div class="card">
-  <div class="card-header fw-semibold">Project-wise Summary (<%= dateFrom %> to <%= dateTo %>)</div>
-  <div class="table-responsive">
-    <table class="table table-hover mb-0">
-      <thead class="table-light">
-        <tr><th>Project</th><th>New Leads (Period)</th><th>HOT Clients</th><th>Bookings</th><th>Total Leads</th></tr>
-      </thead>
-      <tbody>
-        <% projectStats.forEach(p => { %>
-          <tr>
-            <td class="fw-semibold"><%= p.name %></td>
-            <td><%= p.new_leads %></td>
-            <td><%= p.hot_clients %></td>
-            <td><%= p.bookings %></td>
-            <td><%= p.total_leads %></td>
-          </tr>
-        <% }); %>
-      </tbody>
-    </table>
+  <div class="card-header">Project-wise Summary (<%= dateFrom %> to <%= dateTo %>)</div>
+  <div class="desktop-table">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead>
+          <tr><th>Project</th><th>New Leads</th><th>HOT Clients</th><th>Bookings</th><th>Total</th></tr>
+        </thead>
+        <tbody>
+          <% projectStats.forEach(p => { %>
+            <tr>
+              <td class="fw-semibold"><%= p.name %></td>
+              <td><%= p.new_leads %></td>
+              <td><%= p.hot_clients %></td>
+              <td><%= p.bookings %></td>
+              <td><%= p.total_leads %></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="mobile-lead-card">
+    <div class="card-body p-2">
+      <% projectStats.forEach(p => { %>
+        <div class="lead-card-mobile">
+          <div class="lead-name mb-1"><%= p.name %></div>
+          <div class="d-flex flex-wrap gap-2" style="font-size:.72rem;">
+            <span><strong><%= p.new_leads %></strong> New</span>
+            <span><strong><%= p.hot_clients %></strong> HOT</span>
+            <span><strong><%= p.bookings %></strong> Booked</span>
+            <span><strong><%= p.total_leads %></strong> Total</span>
+          </div>
+        </div>
+      <% }); %>
+    </div>
   </div>
 </div>
 <% } %>
