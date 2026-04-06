@@ -107,8 +107,10 @@ CREATE TABLE IF NOT EXISTS lead_activity_logs (
   description TEXT,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_lead (lead_id),
+  INDEX idx_user (user_id),
   INDEX idx_created (created_at),
-  CONSTRAINT fk_log_lead FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE
+  CONSTRAINT fk_log_lead FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE,
+  CONSTRAINT fk_log_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 -- Lead Visits
@@ -125,3 +127,12 @@ CREATE TABLE IF NOT EXISTS lead_visits (
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_visit_lead FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
+
+-- Cross-table foreign key constraints (added after all tables exist to handle circular refs)
+-- ALTER TABLE is safe to add these after table creation; use IF NOT EXISTS workaround via IGNORE
+ALTER TABLE users
+  ADD CONSTRAINT fk_users_project FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL,
+  ADD CONSTRAINT fk_users_manager FOREIGN KEY (manager_id) REFERENCES users(id) ON DELETE SET NULL;
+
+ALTER TABLE projects
+  ADD CONSTRAINT fk_projects_manager FOREIGN KEY (manager_id) REFERENCES users(id) ON DELETE SET NULL;

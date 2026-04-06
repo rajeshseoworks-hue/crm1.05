@@ -53,9 +53,14 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 app.use(methodOverride('_method'));
 
+const sessionSecret = process.env.SESSION_SECRET;
+if (!sessionSecret) {
+  console.error('WARNING: SESSION_SECRET environment variable is not set. Using an insecure fallback. Set SESSION_SECRET in production!');
+}
+
 app.set('trust proxy', 1);
 app.use(session({
-  secret: process.env.SESSION_SECRET || 'fallback-secret-change-in-production',
+  secret: sessionSecret || 'fallback-secret-change-in-production',
   resave: false,
   saveUninitialized: false,
   cookie: {

@@ -19,15 +19,6 @@ router.get('/', requireAuth, async (req, res) => {
 
     const today = new Date().toISOString().split('T')[0];
 
-    const countQuery = (condition) => {
-      const w = where ? `${where} AND ${condition}` : `WHERE ${condition}`;
-      return query(`SELECT COUNT(*) as cnt FROM leads l ${w}`, params.length ? [...params] : []);
-    };
-    const countAll = (condition) => {
-      const w = where ? `${where} AND ${condition}` : `WHERE ${condition}`;
-      return query(`SELECT COUNT(*) as cnt FROM leads l ${w}`, params.length ? [...params] : []);
-    };
-
     const baseWhere = where || 'WHERE 1=1';
     const baseParams = [...params];
 

@@ -87,7 +87,7 @@ router.get('/', requireAuth, async (req, res) => {
 
     const leads = await query(`
       SELECT l.id, l.full_name, l.mobile, l.status, l.source, l.next_followup_date, l.created_at,
-             l.last_remark, p.name as project_name, u.name as assigned_name
+             l.last_remark, l.assigned_to, p.name as project_name, u.name as assigned_name
       FROM leads l
       LEFT JOIN projects p ON l.project_id = p.id
       LEFT JOIN users u ON l.assigned_to = u.id
@@ -302,6 +302,15 @@ router.post('/:id', requireAuth, async (req, res) => {
     if (next_followup_date && next_followup_date !== oldDate) {
       await logActivity(leadId, user.id, 'Follow-up Set', `Next follow-up: ${next_followup_date} ${next_followup_time || ''}`);
     }
+    const newAssignedTo = assigned_to || null;
+    const oldAssignedTo = lead.assigned_to || null;
+    if (String(newAssignedTo) !== String(oldAssignedTo)) {
+      const oldStaff = oldAssignedTo ? await queryOne('SELECT name FROM users WHERE id = ?', [oldAssignedTo]) : null;
+      const newStaff = newAssignedTo ? await queryOne('SELECT name FROM users WHERE id = ?', [newAssignedTo]) : null;
+      const from = oldStaff ? oldStaff.name : 'Unassigned';
+      const to = newStaff ? newStaff.name : 'Unassigned';
+      await logActivity(leadId, user.id, 'Assignment Changed', `Assigned: "${from}" → "${to}"`);
+    }
 
     const customFields = await query("SELECT id FROM lead_custom_fields WHERE project_id = ? AND status = 'active'", [project_id]);
     for (const cf of customFields) {
@@ -414,9 +423,10 @@ router.post('/:id/assign', requireAuth, async (req, res) => {
       }
     }
 
+    const prevStaff = lead.assigned_to ? await queryOne('SELECT name FROM users WHERE id = ?', [lead.assigned_to]) : null;
     const assignedUser = assigned_to ? await queryOne('SELECT name FROM users WHERE id = ?', [assigned_to]) : null;
     await execute('UPDATE leads SET assigned_to = ?, updated_at = NOW() WHERE id = ?', [assigned_to || null, leadId]);
-    await logActivity(leadId, user.id, 'Reassigned', `Lead reassigned to ${assignedUser ? assignedUser.name : 'Unassigned'}`);
+    await logActivity(leadId, user.id, 'Assignment Changed', `Assigned: "${prevStaff ? prevStaff.name : 'Unassigned'}" → "${assignedUser ? assignedUser.name : 'Unassigned'}"`);
     req.flash('success', 'Lead reassigned.');
   } catch (err) {
     console.error(err);

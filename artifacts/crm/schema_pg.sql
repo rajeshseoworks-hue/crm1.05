@@ -2,7 +2,7 @@
 -- For production on Hostinger, use schema.sql (MySQL version)
 -- Run: psql $DATABASE_URL < schema_pg.sql
 
--- Users
+-- Users (created first; cross-table FKs added via ALTER TABLE below)
 CREATE TABLE IF NOT EXISTS users (
   id SERIAL PRIMARY KEY,
   name VARCHAR(100) NOT NULL,
@@ -82,7 +82,7 @@ CREATE TABLE IF NOT EXISTS lead_custom_field_values (
 CREATE TABLE IF NOT EXISTS lead_activity_logs (
   id SERIAL PRIMARY KEY,
   lead_id INTEGER NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
-  user_id INTEGER,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
   action VARCHAR(100) NOT NULL,
   description TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
@@ -108,4 +108,21 @@ CREATE INDEX IF NOT EXISTS idx_leads_assigned ON leads(assigned_to);
 CREATE INDEX IF NOT EXISTS idx_leads_status ON leads(status);
 CREATE INDEX IF NOT EXISTS idx_leads_followup ON leads(next_followup_date);
 CREATE INDEX IF NOT EXISTS idx_logs_lead ON lead_activity_logs(lead_id);
+CREATE INDEX IF NOT EXISTS idx_logs_user ON lead_activity_logs(user_id);
 CREATE INDEX IF NOT EXISTS idx_cf_project ON lead_custom_fields(project_id);
+CREATE INDEX IF NOT EXISTS idx_users_project ON users(project_id);
+CREATE INDEX IF NOT EXISTS idx_users_manager ON users(manager_id);
+CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
+CREATE INDEX IF NOT EXISTS idx_projects_manager ON projects(manager_id);
+
+-- Cross-table foreign key constraints (added after both tables exist)
+-- These use DO $$ to safely skip if the constraint already exists
+DO $$ BEGIN
+  ALTER TABLE users ADD CONSTRAINT fk_users_project FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN
+  ALTER TABLE users ADD CONSTRAINT fk_users_manager FOREIGN KEY (manager_id) REFERENCES users(id) ON DELETE SET NULL;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN
+  ALTER TABLE projects ADD CONSTRAINT fk_projects_manager FOREIGN KEY (manager_id) REFERENCES users(id) ON DELETE SET NULL;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;

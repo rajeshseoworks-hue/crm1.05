@@ -13,7 +13,7 @@ function requireAdmin(req, res, next) {
   }
   if (req.session.user.role !== 'admin') {
     req.flash('error', 'Access denied. Admin only.');
-    return res.redirect('/dashboard');
+    return res.redirect('/auth/login');
   }
   next();
 }
@@ -24,8 +24,8 @@ function requireManagerOrAdmin(req, res, next) {
     return res.redirect('/auth/login');
   }
   if (!['admin', 'manager'].includes(req.session.user.role)) {
-    req.flash('error', 'Access denied.');
-    return res.redirect('/dashboard');
+    req.flash('error', 'Access denied. Managers and admins only.');
+    return res.redirect('/auth/login');
   }
   next();
 }
@@ -37,7 +37,7 @@ function requireStaff(req, res, next) {
   }
   if (req.session.user.role !== 'staff') {
     req.flash('error', 'Access denied. Staff only.');
-    return res.redirect('/dashboard');
+    return res.redirect('/auth/login');
   }
   next();
 }
