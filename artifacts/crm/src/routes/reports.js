@@ -66,7 +66,7 @@ router.get('/team', requireManagerOrAdmin, async (req, res) => {
 
   let staffList;
   if (user.role === 'admin') {
-    const managerId = req.query.manager_id || null;
+    const managerId = req.query.manager_id && req.query.manager_id !== 'undefined' ? req.query.manager_id : null;
     if (managerId) {
       staffList = await query("SELECT id, name FROM users WHERE role='staff' AND manager_id=? AND status='active' ORDER BY name", [managerId]);
     } else {
