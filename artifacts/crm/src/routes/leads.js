@@ -100,6 +100,7 @@ router.get('/', requireAuth, async (req, res) => {
   const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
   if (followup_type === 'today') { conditions.push('DATE(l.next_followup_date) = ?'); params.push(today); }
   else if (followup_type === 'due') { conditions.push('l.next_followup_date < ? AND l.next_followup_date IS NOT NULL'); params.push(today); }
+  else if (followup_type === 'due_today') { conditions.push('l.next_followup_date <= ? AND l.next_followup_date IS NOT NULL'); params.push(today); }
   else if (followup_type === 'tomorrow') { conditions.push('DATE(l.next_followup_date) = ?'); params.push(tomorrow); }
   else if (followup_type === 'old') { conditions.push('l.next_followup_date < DATE_SUB(?, INTERVAL 7 DAY) AND l.next_followup_date IS NOT NULL'); params.push(today); }
   else if (followup_type === 'none') { conditions.push('l.next_followup_date IS NULL'); }

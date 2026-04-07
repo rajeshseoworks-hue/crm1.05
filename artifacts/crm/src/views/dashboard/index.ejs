@@ -27,10 +27,12 @@ const iconMap = {
   'secondary': 'bi-tag-fill',
 };
 
-function sBadge(s) { return '<span class="badge badge-status-' + (statusColorMap[s]||'secondary') + '">' + s + '</span>'; }
+function escHtml(str) { return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function sBadge(s) { return '<span class="badge badge-status-' + (statusColorMap[s]||'secondary') + '">' + escHtml(s) + '</span>'; }
 const todayStr = new Date().toISOString().split('T')[0];
 
 const dashCards = [];
+dashCards.push({ href: '/leads', icon: 'bi-collection-fill', bg: '#f1f5f9', color: '#475569', value: (stats && stats.totalLeads) || 0, label: 'Total Leads' });
 if (typeof statuses !== 'undefined' && statuses) {
   statuses.forEach(s => {
     const cm = badgeBgMap[s.color] || badgeBgMap['secondary'];
@@ -52,9 +54,14 @@ dashCards.push(
 const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d9488','#d97706','#dc2626'];
 %>
 
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h6 class="section-heading"><i class="bi bi-bar-chart-fill me-2" style="color:var(--primary);"></i>All Leads Overview</h6>
+  <a href="/leads" class="btn btn-sm btn-outline-primary">View All Leads</a>
+</div>
+
 <div class="row g-2 g-md-3 mb-4">
   <% dashCards.forEach(c => { %>
-  <div class="col-6 col-md-4 col-lg-3">
+  <div class="col-6 col-md-4 col-lg-3 col-xl-2">
     <a href="<%= c.href %>" class="stat-card">
       <div class="stat-icon" style="background:<%= c.bg %>;color:<%= c.color %>;"><i class="bi <%= c.icon %>"></i></div>
       <div>
@@ -68,13 +75,13 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
 
 <% if (typeof projectCards !== 'undefined' && projectCards && projectCards.length) { %>
 <div class="d-flex align-items-center justify-content-between mb-3">
-  <h6 style="font-weight:700; font-size:1.1rem; color:var(--text-primary); margin:0;">Project Overview</h6>
+  <h6 class="section-heading"><i class="bi bi-buildings me-2" style="color:var(--primary);"></i>Project Overview</h6>
   <% if (user && user.role === 'admin') { %>
-  <a href="/projects" class="btn btn-sm btn-outline-secondary">All Projects</a>
+  <a href="/projects" class="btn btn-sm btn-outline-secondary">Manage Projects</a>
   <% } %>
 </div>
 
-<div class="row g-2 g-md-3 mb-4">
+<div class="row g-3 mb-4">
   <% projectCards.forEach((proj, idx) => {
     const accent = projectColors[idx % projectColors.length];
     const pq = 'project_id=' + proj.id;
@@ -96,40 +103,106 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
       });
     }
     projStats.push(
-      { label: 'Due F/U', value: proj.dueFollowup, href: '/leads?' + pq + '&followup_type=due', icon: 'bi-exclamation-circle-fill', bg: '#fce7f3', color: '#db2777' },
-      { label: "Today's F/U", value: proj.todayFollowup, href: '/leads?' + pq + '&followup_type=today', icon: 'bi-calendar-check-fill', bg: '#fef9c3', color: '#a16207' }
+      { label: "Today's F/U", value: proj.todayFollowup, href: '/leads?' + pq + '&followup_type=today', icon: 'bi-calendar-check-fill', bg: '#fef9c3', color: '#a16207' },
+      { label: 'Due F/U', value: proj.dueFollowup, href: '/leads?' + pq + '&followup_type=due', icon: 'bi-exclamation-circle-fill', bg: '#fce7f3', color: '#db2777' }
     );
   %>
-  <div class="col-12 col-md-6">
-    <div class="card project-overview-card" style="overflow:hidden;">
-      <div class="card-header d-flex align-items-center justify-content-between" style="border-left:4px solid <%= accent %>;">
+  <div class="col-12">
+    <div class="card project-card-redesign" style="overflow:hidden;">
+      <div class="project-card-header" style="border-left:4px solid <%= accent %>;">
         <div class="d-flex align-items-center gap-2">
-          <div style="width:38px;height:38px;border-radius:8px;background:<%= accent %>15;color:<%= accent %>;display:flex;align-items:center;justify-content:center;font-size:1.1rem;">
+          <div class="project-icon" style="background:<%= accent %>15;color:<%= accent %>;">
             <i class="bi bi-buildings"></i>
           </div>
           <div>
-            <div style="font-weight:700; font-size:1.05rem;"><%= proj.name %></div>
-            <div style="font-size:.82rem; color:#94a3b8;"><%= proj.total %> total leads</div>
+            <div class="project-title"><%= proj.name %></div>
+            <div class="project-subtitle"><%= proj.total %> total leads</div>
           </div>
         </div>
-        <a href="/leads?project_id=<%= proj.id %>" class="btn btn-sm btn-outline-primary" style="padding:4px 14px;">View All</a>
+        <a href="/leads?project_id=<%= proj.id %>" class="btn btn-sm btn-outline-primary">View All</a>
       </div>
-      <div class="card-body" style="padding:1rem;">
-        <div class="row g-2">
+
+      <div class="project-card-body">
+        <div class="project-stats-grid">
           <% projStats.forEach(s => { %>
-          <div class="col-6 col-sm-4 col-lg-3">
-            <a href="<%= s.href %>" class="project-stat-item" style="text-decoration:none; display:flex; align-items:center; gap:.55rem; padding:.55rem .65rem; border-radius:10px; transition:background .15s; color:inherit;">
-              <div style="width:36px;height:36px;border-radius:8px;background:<%= s.bg %>;color:<%= s.color %>;display:flex;align-items:center;justify-content:center;font-size:.95rem;flex-shrink:0;">
-                <i class="bi <%= s.icon %>"></i>
-              </div>
-              <div style="min-width:0;">
-                <div style="font-weight:700; font-size:1.15rem; line-height:1.15;"><%= s.value %></div>
-                <div style="font-size:.78rem; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><%= s.label %></div>
-              </div>
-            </a>
-          </div>
+          <a href="<%= s.href %>" class="project-stat-chip">
+            <div class="project-stat-icon" style="background:<%= s.bg %>;color:<%= s.color %>;">
+              <i class="bi <%= s.icon %>"></i>
+            </div>
+            <div class="project-stat-info">
+              <div class="project-stat-value"><%= s.value %></div>
+              <div class="project-stat-label"><%= s.label %></div>
+            </div>
+          </a>
           <% }); %>
         </div>
+
+        <% if (proj.dueLeads && proj.dueLeads.length) { %>
+        <div class="project-followups">
+          <div class="project-followups-header">
+            <span><i class="bi bi-clock-history me-1"></i>Due & Today's Follow-ups</span>
+            <a href="/leads?project_id=<%= proj.id %>&followup_type=due_today" class="btn btn-sm btn-link" style="font-size:.75rem; padding:0;">View All</a>
+          </div>
+
+          <div class="desktop-table">
+            <table class="table table-sm table-hover mb-0">
+              <thead>
+                <tr><th>Name</th><th>Mobile</th><th>Assigned</th><th>Status</th><th>Follow-up</th><th></th></tr>
+              </thead>
+              <tbody>
+                <% proj.dueLeads.forEach(lead => { const isOverdue = lead.next_followup_date && String(lead.next_followup_date).slice(0,10) < todayStr; %>
+                <tr class="<%= isOverdue ? 'overdue' : '' %>">
+                  <td><a href="/leads/<%= lead.id %>" class="fw-semibold text-decoration-none" style="font-size:.88rem;"><%= lead.full_name %></a></td>
+                  <td><a href="tel:<%= lead.mobile %>" class="text-decoration-none" style="font-size:.85rem;"><%= lead.mobile %></a></td>
+                  <td><small><%= lead.assigned_name || '-' %></small></td>
+                  <td><%- sBadge(lead.status) %></td>
+                  <td><small class="<%= isOverdue ? 'text-danger fw-semibold' : '' %>"><%= lead.next_followup_date ? String(lead.next_followup_date).slice(0,10) : '-' %></small></td>
+                  <td>
+                    <div class="d-flex gap-1">
+                      <a href="tel:<%= lead.mobile %>" class="btn btn-xs btn-outline-success py-0 px-1" title="Call"><i class="bi bi-telephone"></i></a>
+                      <a href="https://wa.me/<%= lead.mobile.replace(/\D/g,'') %>" target="_blank" class="btn btn-xs text-white py-0 px-1" title="WhatsApp" style="background:#25D366;border-color:#25D366;"><i class="bi bi-whatsapp"></i></a>
+                    </div>
+                  </td>
+                </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="mobile-lead-card">
+            <% proj.dueLeads.forEach(lead => { const isOverdue = lead.next_followup_date && String(lead.next_followup_date).slice(0,10) < todayStr; %>
+            <div class="project-fu-mobile <%= isOverdue ? 'overdue' : '' %>">
+              <div class="d-flex justify-content-between align-items-start">
+                <div>
+                  <a href="/leads/<%= lead.id %>" class="fw-semibold text-decoration-none" style="font-size:.9rem;"><%= lead.full_name %></a>
+                  <div style="font-size:.8rem; color:#94a3b8;"><%= lead.assigned_name || 'Unassigned' %></div>
+                </div>
+                <%- sBadge(lead.status) %>
+              </div>
+              <div class="d-flex justify-content-between align-items-center mt-1">
+                <span class="<%= isOverdue ? 'text-danger fw-semibold' : '' %>" style="font-size:.82rem;">
+                  <i class="bi bi-calendar3 me-1"></i><%= lead.next_followup_date ? String(lead.next_followup_date).slice(0,10) : '-' %>
+                </span>
+                <div class="d-flex gap-1">
+                  <a href="tel:<%= lead.mobile %>" class="btn btn-sm btn-outline-success" style="font-size:.8rem; padding:3px 8px;"><i class="bi bi-telephone"></i></a>
+                  <a href="https://wa.me/<%= lead.mobile.replace(/\D/g,'') %>" target="_blank" class="btn btn-sm text-white" style="font-size:.8rem; padding:3px 8px; background:#25D366;"><i class="bi bi-whatsapp"></i></a>
+                  <a href="/leads/<%= lead.id %>" class="btn btn-sm btn-outline-primary" style="font-size:.8rem; padding:3px 8px;">View</a>
+                </div>
+              </div>
+            </div>
+            <% }); %>
+          </div>
+        </div>
+        <% } else { %>
+        <div class="project-followups">
+          <div class="project-followups-header">
+            <span><i class="bi bi-clock-history me-1"></i>Due & Today's Follow-ups</span>
+          </div>
+          <div class="text-center py-2" style="color:#94a3b8; font-size:.88rem;">
+            <i class="bi bi-check-circle me-1"></i>No due follow-ups. Great work!
+          </div>
+        </div>
+        <% } %>
       </div>
     </div>
   </div>
@@ -139,7 +212,7 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
 
 <div class="card">
   <div class="card-header d-flex align-items-center justify-content-between">
-    <span>Due & Today's Follow-ups</span>
+    <span><i class="bi bi-clock-history me-2"></i>All Due & Today's Follow-ups</span>
     <a href="/leads?followup_type=due" class="btn btn-sm btn-outline-primary" style="font-size:.75rem;">View All</a>
   </div>
 
@@ -159,7 +232,13 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
                 <td><small><%= lead.assigned_name || '-' %></small></td>
                 <td><%- sBadge(lead.status) %></td>
                 <td><small class="<%= isOverdue ? 'text-danger fw-semibold' : '' %>"><%= lead.next_followup_date ? String(lead.next_followup_date).slice(0,10) : '-' %> <%= lead.next_followup_time || '' %></small></td>
-                <td><a href="/leads/<%= lead.id %>" class="btn btn-sm btn-outline-primary" style="font-size:.75rem;">View</a></td>
+                <td>
+                  <div class="d-flex gap-1">
+                    <a href="tel:<%= lead.mobile %>" class="btn btn-xs btn-outline-success btn-sm py-0 px-1" title="Call"><i class="bi bi-telephone"></i></a>
+                    <a href="https://wa.me/<%= lead.mobile.replace(/\D/g,'') %>" target="_blank" class="btn btn-xs btn-sm py-0 px-1 text-white" title="WhatsApp" style="background:#25D366;border-color:#25D366;"><i class="bi bi-whatsapp"></i></a>
+                    <a href="/leads/<%= lead.id %>" class="btn btn-xs btn-outline-primary btn-sm py-0 px-1" title="View"><i class="bi bi-eye"></i></a>
+                  </div>
+                </td>
               </tr>
             <% }); %>
           <% } else { %>
@@ -205,13 +284,165 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
 </div>
 
 <style>
-  .project-stat-item:hover { background: var(--body-bg); }
-  .project-overview-card .card-header { padding: .85rem 1rem; }
+  .section-heading {
+    font-weight: 700;
+    font-size: 1.05rem;
+    color: var(--text-primary);
+    margin: 0;
+    display: flex;
+    align-items: center;
+  }
+
+  .project-card-redesign {
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--card-bg);
+  }
+  .project-card-header {
+    padding: .85rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border-color);
+    gap: .5rem;
+    flex-wrap: wrap;
+  }
+  .project-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    flex-shrink: 0;
+  }
+  .project-title {
+    font-weight: 700;
+    font-size: 1.08rem;
+    line-height: 1.25;
+  }
+  .project-subtitle {
+    font-size: .82rem;
+    color: #94a3b8;
+  }
+
+  .project-card-body {
+    padding: 1rem;
+  }
+
+  .project-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: .5rem;
+    margin-bottom: .75rem;
+  }
+
+  .project-stat-chip {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .5rem .6rem;
+    border-radius: 10px;
+    text-decoration: none;
+    color: inherit;
+    transition: background .15s;
+    border: 1px solid transparent;
+  }
+  .project-stat-chip:hover {
+    background: var(--body-bg);
+    border-color: var(--border-color);
+  }
+  .project-stat-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: .9rem;
+    flex-shrink: 0;
+  }
+  .project-stat-info { min-width: 0; }
+  .project-stat-value {
+    font-weight: 700;
+    font-size: 1.1rem;
+    line-height: 1.15;
+  }
+  .project-stat-label {
+    font-size: .72rem;
+    color: #64748b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .project-followups {
+    border-top: 1px solid var(--border-color);
+    padding-top: .65rem;
+  }
+  .project-followups-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: .4rem;
+    font-size: .85rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .project-followups .table {
+    font-size: .85rem;
+  }
+  .project-followups .table th {
+    font-size: .72rem;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: #94a3b8;
+    padding: .35rem .5rem;
+  }
+  .project-followups .table td {
+    padding: .4rem .5rem;
+    vertical-align: middle;
+  }
+
+  .project-fu-mobile {
+    padding: .6rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+  .project-fu-mobile:last-child {
+    border-bottom: none;
+  }
+
   @media (max-width: 576px) {
-    .project-overview-card .card-body { padding: .75rem !important; }
-    .project-stat-item { padding: .5rem .55rem !important; gap: .45rem !important; }
-    .project-stat-item div:first-child { width: 32px !important; height: 32px !important; font-size: .85rem !important; border-radius: 7px !important; }
-    .project-stat-item div:last-child div:first-child { font-size: 1.05rem !important; }
-    .project-stat-item div:last-child div:last-child { font-size: .72rem !important; }
+    .project-stats-grid {
+      grid-template-columns: repeat(3, 1fr);
+      gap: .35rem;
+    }
+    .project-stat-chip {
+      padding: .4rem;
+      gap: .35rem;
+    }
+    .project-stat-icon {
+      width: 30px;
+      height: 30px;
+      font-size: .8rem;
+      border-radius: 7px;
+    }
+    .project-stat-value { font-size: .95rem; }
+    .project-stat-label { font-size: .68rem; }
+    .project-card-body { padding: .75rem; }
+    .project-card-header { padding: .7rem .75rem; }
+    .project-icon { width: 34px; height: 34px; font-size: 1rem; }
+    .project-title { font-size: .98rem; }
+  }
+  @media (min-width: 768px) {
+    .project-stats-grid {
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    }
+  }
+  @media (min-width: 1200px) {
+    .project-stats-grid {
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    }
   }
 </style>

@@ -27,7 +27,7 @@ LeadsLMS is a standalone Node.js application built with Express 4, utilizing ser
 - **User Management:** Admins can manage all users (create, edit, toggle status). Managers can view their team members. Users can be assigned to multiple projects via `user_projects` junction table (checkbox selection on user form).
 - **Custom Fields:** Admins can define dynamic custom fields per project, with various field types (text, select, number, textarea) and JSON options for dropdowns.
 - **Reporting:**
-    - **Dashboard:** Role-specific dashboards display key metrics (total leads, follow-ups, HOT clients, bookings) with project overviews.
+    - **Dashboard:** Redesigned for all roles. Top section shows "All Leads Overview" stat cards (total leads, per-status counts, today/due follow-ups). Below that, "Project Overview" shows per-project cards with status breakdowns + 5 due/today follow-up leads inline. All roles (admin/manager/staff) see project cards for their assigned projects. Global "All Due & Today's Follow-ups" table at the bottom. Optimized with grouped aggregation queries (no N+1).
     - **Performance Reports:** Includes "My Performance" (individual metrics), "Team Report" (manager's team performance), and "Admin Report" (organization-wide metrics).
 - **Admin Settings:** Customizable lead statuses (`/statuses`) and lead sources (`/sources`) with CRUD, sort order, color keys, and active/inactive toggle. Sidebar links under "Settings" section.
 - **Database Schema:** Ten core tables: `users`, `projects`, `leads`, `lead_sources`, `lead_statuses`, `lead_custom_fields`, `lead_custom_field_values`, `lead_activity_logs`, `lead_visits`, and `user_projects`.
