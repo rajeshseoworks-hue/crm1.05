@@ -4,6 +4,8 @@ if (typeof statuses !== 'undefined' && statuses) {
   statuses.forEach(s => { statusColorMap[s.name] = s.color; });
 }
 const todayStr = new Date().toISOString().split('T')[0];
+const canBulk = user.role === 'admin' || user.role === 'manager';
+const currentPerPage = filters.per_page || '25';
 %>
 <div class="d-flex align-items-center justify-content-between mb-3">
   <div class="d-flex gap-2 align-items-center">
@@ -22,6 +24,7 @@ const todayStr = new Date().toISOString().split('T')[0];
 <div class="card mb-3 filter-panel" id="filterPanel">
   <div class="card-body py-2 px-3">
     <form method="GET" action="/leads" class="row g-2 align-items-end">
+      <input type="hidden" name="per_page" value="<%= currentPerPage %>">
       <div class="col-6 col-md-3 col-lg-2">
         <label class="form-label mb-1">Search</label>
         <input type="text" name="search" class="form-control form-control-sm" value="<%= filters.search || '' %>" placeholder="Name / Phone">
@@ -94,10 +97,60 @@ const todayStr = new Date().toISOString().split('T')[0];
   </div>
 </div>
 
+<% if (canBulk) { %>
+<div class="bulk-action-bar card mb-2" id="bulkBar" style="display:none;">
+  <div class="card-body py-2 px-3">
+    <form method="POST" action="/leads/bulk-action" id="bulkForm">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div id="bulkLeadInputs"></div>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="fw-semibold" style="font-size:.88rem;"><i class="bi bi-check2-square me-1"></i><span id="bulkCount">0</span> selected</span>
+        <div class="vr d-none d-sm-block"></div>
+        <div class="d-flex align-items-center gap-1">
+          <select id="bulkActionSelect" class="form-select form-select-sm" style="width:auto; min-width:120px;">
+            <option value="">Choose Action</option>
+            <option value="assign">Assign To</option>
+            <option value="status">Change Status</option>
+            <% if (user.role === 'admin') { %><option value="delete">Delete</option><% } %>
+          </select>
+        </div>
+        <div id="bulkAssignWrap" style="display:none;">
+          <select name="assigned_to" class="form-select form-select-sm" style="width:auto; min-width:140px;">
+            <option value="">- Unassigned -</option>
+            <% staffList.forEach(s => { %><option value="<%= s.id %>"><%= s.name %></option><% }); %>
+          </select>
+        </div>
+        <div id="bulkStatusWrap" style="display:none;">
+          <select name="status" class="form-select form-select-sm" style="width:auto; min-width:140px;">
+            <option value="">Select Status</option>
+            <% if (typeof statuses !== 'undefined' && statuses) { statuses.forEach(s => { %><option value="<%= s.name %>"><%= s.name %></option><% }); } %>
+          </select>
+        </div>
+        <input type="hidden" name="action" id="bulkActionInput" value="">
+        <button type="submit" class="btn btn-sm btn-primary" id="bulkSubmitBtn" disabled><i class="bi bi-check-lg me-1"></i>Apply</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="clearSelection()">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+<% } %>
+
 <div class="card">
-  <div class="card-header d-flex align-items-center justify-content-between">
+  <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
     <span>Leads <span class="badge bg-primary" style="font-size:.7rem;"><%= pagination.total %></span></span>
-    <small style="color:#94a3b8;">Page <%= pagination.page %>/<%= pagination.totalPages %></small>
+    <div class="d-flex align-items-center gap-2">
+      <div class="d-flex align-items-center gap-1">
+        <small style="color:#94a3b8; white-space:nowrap;">Per page:</small>
+        <select id="perPageSelect" class="form-select form-select-sm" style="width:auto; min-width:70px; font-size:.78rem; padding:2px 8px;">
+          <% ['10','25','50','100','all'].forEach(v => { %>
+          <option value="<%= v %>" <%= currentPerPage === v ? 'selected' : '' %>><%= v === 'all' ? 'All' : v %></option>
+          <% }); %>
+        </select>
+      </div>
+      <% if (!pagination.showAll) { %>
+      <small style="color:#94a3b8;">Page <%= pagination.page %>/<%= pagination.totalPages %></small>
+      <% } %>
+    </div>
   </div>
 
   <div class="desktop-table">
@@ -105,6 +158,7 @@ const todayStr = new Date().toISOString().split('T')[0];
       <table class="table table-hover mb-0">
         <thead>
           <tr>
+            <% if (canBulk) { %><th style="width:36px;"><input type="checkbox" class="form-check-input" id="selectAll" title="Select all"></th><% } %>
             <th>#</th><th>Name</th><th>Mobile</th><th>Project</th><th>Source</th><th>Assigned</th><th>Status</th><th>Follow-up</th><th>Actions</th>
           </tr>
         </thead>
@@ -114,6 +168,7 @@ const todayStr = new Date().toISOString().split('T')[0];
               const isOverdue = lead.next_followup_date && String(lead.next_followup_date).slice(0,10) < todayStr;
             %>
               <tr class="<%= isOverdue ? 'overdue' : '' %>">
+                <% if (canBulk) { %><td><input type="checkbox" class="form-check-input lead-checkbox" value="<%= lead.id %>" data-lead-id="<%= lead.id %>"></td><% } %>
                 <td style="color:#94a3b8;"><small><%= lead.id %></small></td>
                 <td>
                   <a href="/leads/<%= lead.id %>" class="fw-semibold text-decoration-none"><%= lead.full_name %></a>
@@ -149,7 +204,7 @@ const todayStr = new Date().toISOString().split('T')[0];
               </tr>
             <% }); %>
           <% } else { %>
-            <tr><td colspan="9" class="empty-state"><i class="bi bi-inbox"></i>No leads found. <a href="/leads/new">Add the first lead</a>.</td></tr>
+            <tr><td colspan="<%= canBulk ? 10 : 9 %>" class="empty-state"><i class="bi bi-inbox"></i>No leads found. <a href="/leads/new">Add the first lead</a>.</td></tr>
           <% } %>
         </tbody>
       </table>
@@ -164,10 +219,13 @@ const todayStr = new Date().toISOString().split('T')[0];
         %>
           <div class="lead-card-mobile <%= isOverdue ? 'overdue' : '' %>">
             <div class="d-flex justify-content-between align-items-start mb-1">
-              <div>
-                <a href="/leads/<%= lead.id %>" class="lead-name text-decoration-none"><%= lead.full_name %></a>
-                <div class="lead-meta"><%= lead.project_name %> &middot; <%= lead.source || 'No source' %></div>
-                <div class="lead-meta"><%= lead.assigned_name || 'Unassigned' %></div>
+              <div class="d-flex align-items-start gap-2">
+                <% if (canBulk) { %><input type="checkbox" class="form-check-input lead-checkbox mt-1" value="<%= lead.id %>" data-lead-id="<%= lead.id %>"><% } %>
+                <div>
+                  <a href="/leads/<%= lead.id %>" class="lead-name text-decoration-none"><%= lead.full_name %></a>
+                  <div class="lead-meta"><%= lead.project_name %> &middot; <%= lead.source || 'No source' %></div>
+                  <div class="lead-meta"><%= lead.assigned_name || 'Unassigned' %></div>
+                </div>
               </div>
               <span class="badge badge-status-<%= statusColorMap[lead.status] || 'secondary' %>" style="font-size:.8rem;"><%= lead.status %></span>
             </div>
@@ -202,19 +260,33 @@ const todayStr = new Date().toISOString().split('T')[0];
     </div>
   </div>
 
-  <% if (pagination.totalPages > 1) { %>
-  <div class="card-footer d-flex justify-content-between align-items-center">
-    <small style="color:#94a3b8;">Showing <%= ((pagination.page-1)*pagination.limit)+1 %>-<%= Math.min(pagination.page*pagination.limit, pagination.total) %> of <%= pagination.total %></small>
+  <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <small style="color:#94a3b8;">
+      <% if (pagination.showAll) { %>
+        Showing all <%= pagination.total %> leads
+      <% } else { %>
+        Showing <%= ((pagination.page-1)*pagination.limit)+1 %>-<%= Math.min(pagination.page*pagination.limit, pagination.total) %> of <%= pagination.total %>
+      <% } %>
+    </small>
+    <% if (!pagination.showAll && pagination.totalPages > 1) { %>
     <nav>
       <ul class="pagination pagination-sm mb-0">
-        <% for (let p = 1; p <= pagination.totalPages; p++) { %>
+        <% if (pagination.page > 1) { %>
+          <% const prevP = new URLSearchParams(filters); prevP.set('page', pagination.page - 1); %>
+          <li class="page-item"><a class="page-link" href="/leads?<%= prevP.toString() %>">&laquo;</a></li>
+        <% } %>
+        <% for (let p = Math.max(1, pagination.page - 2); p <= Math.min(pagination.totalPages, pagination.page + 2); p++) { %>
           <% const params = new URLSearchParams(filters); params.set('page', p); %>
           <li class="page-item <%= p === pagination.page ? 'active' : '' %>"><a class="page-link" href="/leads?<%= params.toString() %>"><%= p %></a></li>
         <% } %>
+        <% if (pagination.page < pagination.totalPages) { %>
+          <% const nextP = new URLSearchParams(filters); nextP.set('page', pagination.page + 1); %>
+          <li class="page-item"><a class="page-link" href="/leads?<%= nextP.toString() %>">&raquo;</a></li>
+        <% } %>
       </ul>
     </nav>
+    <% } %>
   </div>
-  <% } %>
 </div>
 
 <div class="modal fade" id="remarkModal" tabindex="-1">
@@ -331,4 +403,101 @@ document.getElementById('assignModal').addEventListener('show.bs.modal', functio
   this.querySelector('select[name="assigned_to"]').value = btn.dataset.assignedId || '';
 });
 <% } %>
+
+document.getElementById('perPageSelect').addEventListener('change', function() {
+  var url = new URL(window.location.href);
+  url.searchParams.set('per_page', this.value);
+  url.searchParams.set('page', '1');
+  window.location.href = url.toString();
+});
+
+<% if (canBulk) { %>
+var selectedLeads = new Set();
+
+function updateBulkBar() {
+  var bar = document.getElementById('bulkBar');
+  var count = document.getElementById('bulkCount');
+  count.textContent = selectedLeads.size;
+  bar.style.display = selectedLeads.size > 0 ? 'block' : 'none';
+
+  var container = document.getElementById('bulkLeadInputs');
+  container.innerHTML = '';
+  selectedLeads.forEach(function(id) {
+    var inp = document.createElement('input');
+    inp.type = 'hidden'; inp.name = 'lead_ids'; inp.value = id;
+    container.appendChild(inp);
+  });
+}
+
+function clearSelection() {
+  selectedLeads.clear();
+  document.querySelectorAll('.lead-checkbox').forEach(function(cb) { cb.checked = false; });
+  var sa = document.getElementById('selectAll');
+  if (sa) sa.checked = false;
+  updateBulkBar();
+}
+
+document.querySelectorAll('.lead-checkbox').forEach(function(cb) {
+  cb.addEventListener('change', function() {
+    if (this.checked) selectedLeads.add(this.value);
+    else selectedLeads.delete(this.value);
+    updateBulkBar();
+    var all = document.querySelectorAll('.lead-checkbox');
+    var sa = document.getElementById('selectAll');
+    if (sa) sa.checked = selectedLeads.size === all.length && all.length > 0;
+  });
+});
+
+var selectAllCb = document.getElementById('selectAll');
+if (selectAllCb) {
+  selectAllCb.addEventListener('change', function() {
+    var checked = this.checked;
+    document.querySelectorAll('.lead-checkbox').forEach(function(cb) {
+      cb.checked = checked;
+      if (checked) selectedLeads.add(cb.value);
+      else selectedLeads.delete(cb.value);
+    });
+    updateBulkBar();
+  });
+}
+
+var bulkActionSelect = document.getElementById('bulkActionSelect');
+bulkActionSelect.addEventListener('change', function() {
+  var v = this.value;
+  document.getElementById('bulkActionInput').value = v;
+  document.getElementById('bulkAssignWrap').style.display = v === 'assign' ? 'inline-block' : 'none';
+  document.getElementById('bulkStatusWrap').style.display = v === 'status' ? 'inline-block' : 'none';
+  document.getElementById('bulkSubmitBtn').disabled = !v;
+});
+
+document.getElementById('bulkForm').addEventListener('submit', function(e) {
+  var action = document.getElementById('bulkActionInput').value;
+  if (action === 'delete') {
+    if (!confirm('Are you sure you want to delete ' + selectedLeads.size + ' lead(s)? This cannot be undone.')) {
+      e.preventDefault();
+    }
+  }
+});
+<% } %>
 </script>
+
+<style>
+.bulk-action-bar {
+  background: var(--card-bg);
+  border: 2px solid var(--primary);
+  border-radius: 10px;
+}
+.bulk-action-bar .card-body {
+  background: rgba(67, 97, 238, 0.04);
+}
+.lead-checkbox {
+  cursor: pointer;
+  width: 16px;
+  height: 16px;
+}
+#selectAll {
+  cursor: pointer;
+  width: 16px;
+  height: 16px;
+}
+</style>

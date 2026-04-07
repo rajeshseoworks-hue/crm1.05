@@ -107,8 +107,10 @@ router.get('/', requireAuth, async (req, res) => {
 
   const whereStr = conditions.join(' AND ');
   const pageNum = Math.max(1, parseInt(page) || 1);
-  const limit = 25;
-  const offset = (pageNum - 1) * limit;
+  const perPage = req.query.per_page;
+  const showAll = perPage === 'all';
+  const limit = showAll ? 999999 : ([10, 25, 50, 100].includes(parseInt(perPage)) ? parseInt(perPage) : 25);
+  const offset = showAll ? 0 : (pageNum - 1) * limit;
 
   try {
     const countRow = await query(`SELECT COUNT(*) as cnt FROM leads l WHERE ${whereStr}`, params);
@@ -157,8 +159,8 @@ router.get('/', requireAuth, async (req, res) => {
       managers,
       sources,
       statuses,
-      filters: { status, project_id, assigned_to, manager_id, source, date_from, date_to, followup_type, search },
-      pagination: { page: pageNum, totalPages, total, limit }
+      filters: { status, project_id, assigned_to, manager_id, source, date_from, date_to, followup_type, search, per_page: perPage || '25' },
+      pagination: { page: pageNum, totalPages: showAll ? 1 : totalPages, total, limit, showAll }
     });
   } catch (err) {
     console.error('Leads list error:', err);
@@ -455,6 +457,74 @@ router.post('/', requireAuth, async (req, res) => {
     req.flash('error', 'Failed to create lead.');
     res.redirect('/leads/new');
   }
+});
+
+router.post('/bulk-action', requireAuth, async (req, res) => {
+  const user = req.session.user;
+  if (user.role === 'staff') {
+    req.flash('error', 'You do not have permission for bulk actions.');
+    return res.redirect('/leads');
+  }
+
+  const { action, lead_ids, assigned_to: bulkAssignTo, status: bulkStatus } = req.body;
+  if (!lead_ids || !action) {
+    req.flash('error', 'No leads selected.');
+    return res.redirect('/leads');
+  }
+
+  const ids = Array.isArray(lead_ids) ? lead_ids.map(id => parseInt(id)).filter(Boolean) : [parseInt(lead_ids)].filter(Boolean);
+  if (!ids.length) {
+    req.flash('error', 'No valid leads selected.');
+    return res.redirect('/leads');
+  }
+
+  const scope = buildLeadScope(user);
+  const ph = ids.map(() => '?').join(',');
+  const allowedRows = await query(
+    `SELECT id FROM leads l WHERE ${scope.where} AND l.id IN (${ph})`,
+    [...scope.params, ...ids]
+  );
+  const allowedIds = allowedRows.map(r => r.id);
+  if (!allowedIds.length) {
+    req.flash('error', 'No authorized leads in selection.');
+    return res.redirect('/leads');
+  }
+
+  const aph = allowedIds.map(() => '?').join(',');
+
+  try {
+    if (action === 'assign' && bulkAssignTo !== undefined) {
+      const assignVal = bulkAssignTo === '' ? null : parseInt(bulkAssignTo);
+      await execute(`UPDATE leads SET assigned_to = ? WHERE id IN (${aph})`, [assignVal, ...allowedIds]);
+      for (const id of allowedIds) {
+        await logActivity(id, user.id, 'Bulk Assignment', `Bulk assigned to user #${assignVal || 'Unassigned'}`);
+      }
+      req.flash('success', `${allowedIds.length} lead(s) reassigned.`);
+    } else if (action === 'status' && bulkStatus) {
+      await execute(`UPDATE leads SET status = ? WHERE id IN (${aph})`, [bulkStatus, ...allowedIds]);
+      for (const id of allowedIds) {
+        await logActivity(id, user.id, 'Bulk Status Change', `Status changed to "${bulkStatus}"`);
+      }
+      req.flash('success', `${allowedIds.length} lead(s) status updated to "${bulkStatus}".`);
+    } else if (action === 'delete') {
+      if (user.role !== 'admin') {
+        req.flash('error', 'Only admin can delete leads.');
+        return res.redirect('/leads');
+      }
+      await execute(`DELETE FROM lead_activity_logs WHERE lead_id IN (${aph})`, allowedIds);
+      await execute(`DELETE FROM lead_custom_field_values WHERE lead_id IN (${aph})`, allowedIds);
+      await execute(`DELETE FROM lead_visits WHERE lead_id IN (${aph})`, allowedIds);
+      await execute(`DELETE FROM leads WHERE id IN (${aph})`, allowedIds);
+      req.flash('success', `${allowedIds.length} lead(s) deleted.`);
+    } else {
+      req.flash('error', 'Invalid bulk action.');
+    }
+  } catch (err) {
+    console.error('Bulk action error:', err);
+    req.flash('error', 'Bulk action failed.');
+  }
+
+  res.redirect('/leads');
 });
 
 router.get('/:id', requireAuth, async (req, res) => {
