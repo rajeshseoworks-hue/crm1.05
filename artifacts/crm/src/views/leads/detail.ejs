@@ -28,7 +28,7 @@ if (typeof statuses !== 'undefined' && statuses) {
             <small class="detail-label">Mobile</small>
             <div class="d-flex gap-2 flex-wrap">
               <a href="tel:<%= lead.mobile %>" class="btn btn-sm btn-outline-success" style="font-size:.9rem; padding:4px 12px;"><i class="bi bi-telephone me-1"></i><%= lead.mobile %></a>
-              <a href="https://wa.me/<%= lead.mobile.replace(/\D/g,'') %>" target="_blank" class="btn btn-sm text-white" style="font-size:.9rem; padding:4px 12px; background:#25D366;"><i class="bi bi-whatsapp"></i></a>
+              <a href="#" onclick="window.open(waUrl('<%= lead.mobile %>',{name:'<%= (lead.full_name||'').replace(/'/g,"\\'") %>',phone:'<%= lead.mobile %>',project:'<%= (lead.project_name||'').replace(/'/g,"\\'") %>',status:'<%= (lead.status_name||lead.status||'').replace(/'/g,"\\'") %>',assigned_to:'<%= (lead.assigned_name||'').replace(/'/g,"\\'") %>'}));return false;" class="btn btn-sm text-white" style="font-size:.9rem; padding:4px 12px; background:#25D366;"><i class="bi bi-whatsapp"></i></a>
             </div>
           </div>
           <% if (lead.alternate_mobile) { %>

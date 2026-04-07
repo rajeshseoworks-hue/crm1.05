@@ -213,6 +213,7 @@
     <div class="sidebar-footer">
       <% if (user) { %>
         <div class="user-info"><%= user.name %> <span class="role-badge"><%= user.role %></span></div>
+        <a href="/wa-templates" class="nav-link"><i class="bi bi-whatsapp" style="color:#25D366;"></i> WA Templates</a>
         <a href="/profile" class="nav-link"><i class="bi bi-person-circle"></i> Profile</a>
         <a href="/auth/logout" class="nav-link" style="color:#f87171;"><i class="bi bi-box-arrow-right"></i> Logout</a>
       <% } %>
@@ -261,6 +262,19 @@
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script>
+    var _waTemplate = <%- typeof waTemplateBody !== 'undefined' && waTemplateBody ? JSON.stringify(waTemplateBody) : 'null' %>;
+    function waUrl(phone, leadData) {
+      var clean = String(phone || '').replace(/\D/g, '');
+      if (!_waTemplate) return 'https://wa.me/' + clean;
+      var msg = _waTemplate;
+      msg = msg.replace(/\{name\}/g, leadData.name || '');
+      msg = msg.replace(/\{phone\}/g, leadData.phone || '');
+      msg = msg.replace(/\{project\}/g, leadData.project || '');
+      msg = msg.replace(/\{status\}/g, leadData.status || '');
+      msg = msg.replace(/\{assigned_to\}/g, leadData.assigned_to || '');
+      return 'https://wa.me/' + clean + '?text=' + encodeURIComponent(msg);
+    }
+
     var sidebar = document.getElementById('sidebar');
     var overlay = document.getElementById('sidebarOverlay');
     var menuToggle = document.getElementById('menuToggle');

@@ -199,7 +199,7 @@ const currentPerPage = filters.per_page || '25';
                     data-assigned-id="<%= lead.assigned_to || '' %>"><i class="bi bi-person-check"></i></button>
                   <% } %>
                   <a href="tel:<%= lead.mobile %>" class="btn btn-xs btn-outline-success btn-sm py-0 px-1" title="Call"><i class="bi bi-telephone"></i></a>
-                  <a href="https://wa.me/<%= lead.mobile.replace(/\D/g,'') %>" target="_blank" class="btn btn-xs btn-sm py-0 px-1 text-white" title="WhatsApp" style="background:#25D366;border-color:#25D366;"><i class="bi bi-whatsapp"></i></a>
+                  <a href="#" onclick="window.open(waUrl('<%= lead.mobile %>',{name:'<%= (lead.full_name||'').replace(/'/g,"\\'") %>',phone:'<%= lead.mobile %>',project:'<%= (lead.project_name||'').replace(/'/g,"\\'") %>',status:'<%= (lead.status||'').replace(/'/g,"\\'") %>',assigned_to:'<%= (lead.assigned_name||'').replace(/'/g,"\\'") %>'}));return false;" class="btn btn-xs btn-sm py-0 px-1 text-white" title="WhatsApp" style="background:#25D366;border-color:#25D366;"><i class="bi bi-whatsapp"></i></a>
                 </td>
               </tr>
             <% }); %>
@@ -238,7 +238,7 @@ const currentPerPage = filters.per_page || '25';
               </span>
               <div class="lead-actions" style="margin-top:0;">
                 <a href="tel:<%= lead.mobile %>" class="btn btn-outline-success"><i class="bi bi-telephone"></i></a>
-                <a href="https://wa.me/<%= lead.mobile.replace(/\D/g,'') %>" target="_blank" class="btn text-white" style="background:#25D366;"><i class="bi bi-whatsapp"></i></a>
+                <a href="#" onclick="window.open(waUrl('<%= lead.mobile %>',{name:'<%= (lead.full_name||'').replace(/'/g,"\\'") %>',phone:'<%= lead.mobile %>',project:'<%= (lead.project_name||'').replace(/'/g,"\\'") %>',status:'<%= (lead.status||'').replace(/'/g,"\\'") %>',assigned_to:'<%= (lead.assigned_name||'').replace(/'/g,"\\'") %>'}));return false;" class="btn text-white" style="background:#25D366;"><i class="bi bi-whatsapp"></i></a>
                 <button type="button" class="btn btn-outline-warning"
                   data-bs-toggle="modal" data-bs-target="#remarkModal"
                   data-lead-id="<%= lead.id %>" data-lead-name="<%= lead.full_name %>"><i class="bi bi-chat-left-text"></i></button>

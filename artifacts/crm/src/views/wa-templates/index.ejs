@@ -1,0 +1,109 @@
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span><i class="bi bi-whatsapp me-1" style="color:#25D366;"></i> My WhatsApp Templates</span>
+        <span class="badge bg-secondary"><%= templates.length %> / <%= maxTemplates %></span>
+      </div>
+      <div class="card-body">
+        <p class="text-muted" style="font-size:.85rem;">
+          Save up to <%= maxTemplates %> message templates. The <span class="badge bg-success">Active</span> template will be used when you click any WhatsApp button on leads.<br>
+          <strong>Placeholders:</strong> <code>{name}</code> <code>{phone}</code> <code>{project}</code> <code>{status}</code> <code>{assigned_to}</code>
+        </p>
+
+        <% if (templates.length === 0) { %>
+          <div class="text-center py-4 text-muted">
+            <i class="bi bi-chat-left-text" style="font-size:2rem;"></i>
+            <p class="mt-2 mb-0">No templates yet. Create your first one below.</p>
+          </div>
+        <% } else { %>
+          <div class="list-group mb-3">
+            <% templates.forEach(tpl => { %>
+              <div class="list-group-item" id="tpl-view-<%= tpl.id %>">
+                <div class="d-flex justify-content-between align-items-start">
+                  <div style="flex:1; min-width:0;">
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                      <strong style="font-size:.95rem;"><%= tpl.name %></strong>
+                      <% if (tpl.is_active) { %>
+                        <span class="badge bg-success" style="font-size:.7rem;">Active</span>
+                      <% } %>
+                    </div>
+                    <div class="text-muted" style="font-size:.85rem; white-space:pre-wrap; word-break:break-word;"><%= tpl.body %></div>
+                  </div>
+                  <div class="d-flex gap-1 ms-2 flex-shrink-0">
+                    <% if (!tpl.is_active) { %>
+                      <form action="/wa-templates/<%= tpl.id %>/set-active" method="POST" style="display:inline;">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <button type="submit" class="btn btn-sm btn-outline-success" title="Set Active"><i class="bi bi-check-circle"></i></button>
+                      </form>
+                    <% } %>
+                    <button type="button" class="btn btn-sm btn-outline-primary" title="Edit" onclick="showEditForm(<%= tpl.id %>)"><i class="bi bi-pencil"></i></button>
+                    <form action="/wa-templates/<%= tpl.id %>/delete" method="POST" style="display:inline;" onsubmit="return confirm('Delete this template?')">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+              <div class="list-group-item d-none" id="tpl-edit-<%= tpl.id %>" style="background:#f8fafc;">
+                <form action="/wa-templates/<%= tpl.id %>/update" method="POST">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <div class="mb-2">
+                    <input type="text" name="name" class="form-control form-control-sm" value="<%= tpl.name %>" required maxlength="100" placeholder="Template name">
+                  </div>
+                  <div class="mb-2">
+                    <textarea name="body" class="form-control form-control-sm" rows="3" required placeholder="Message body with {name}, {phone}, etc."><%= tpl.body %></textarea>
+                  </div>
+                  <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" name="is_active" value="1" id="editActive<%= tpl.id %>" <%= tpl.is_active ? 'checked' : '' %>>
+                    <label class="form-check-label" for="editActive<%= tpl.id %>" style="font-size:.85rem;">Set as Active Template</label>
+                  </div>
+                  <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="hideEditForm(<%= tpl.id %>)">Cancel</button>
+                  </div>
+                </form>
+              </div>
+            <% }) %>
+          </div>
+        <% } %>
+      </div>
+    </div>
+
+    <% if (templates.length < maxTemplates) { %>
+    <div class="card">
+      <div class="card-header">Add New Template</div>
+      <div class="card-body">
+        <form action="/wa-templates" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="mb-3">
+            <label class="form-label">Template Name</label>
+            <input type="text" name="name" class="form-control" required maxlength="100" placeholder="e.g. Greeting, Follow-up, Visit Reminder">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Message Body</label>
+            <textarea name="body" class="form-control" rows="4" required placeholder="Hello {name}, thank you for your interest in {project}. How can I help you?"></textarea>
+            <div class="form-text">Use placeholders: <code>{name}</code> <code>{phone}</code> <code>{project}</code> <code>{status}</code> <code>{assigned_to}</code></div>
+          </div>
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" name="is_active" value="1" id="newActive" <%= templates.length === 0 ? 'checked' : '' %>>
+            <label class="form-check-label" for="newActive">Set as Active Template</label>
+          </div>
+          <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Save Template</button>
+        </form>
+      </div>
+    </div>
+    <% } %>
+  </div>
+</div>
+
+<script>
+function showEditForm(id) {
+  document.getElementById('tpl-view-' + id).classList.add('d-none');
+  document.getElementById('tpl-edit-' + id).classList.remove('d-none');
+}
+function hideEditForm(id) {
+  document.getElementById('tpl-edit-' + id).classList.add('d-none');
+  document.getElementById('tpl-view-' + id).classList.remove('d-none');
+}
+</script>

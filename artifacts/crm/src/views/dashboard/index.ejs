@@ -157,7 +157,7 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
                   <td>
                     <div class="d-flex gap-1">
                       <a href="tel:<%= lead.mobile %>" class="btn btn-xs btn-outline-success py-0 px-1" title="Call"><i class="bi bi-telephone"></i></a>
-                      <a href="https://wa.me/<%= lead.mobile.replace(/\D/g,'') %>" target="_blank" class="btn btn-xs text-white py-0 px-1" title="WhatsApp" style="background:#25D366;border-color:#25D366;"><i class="bi bi-whatsapp"></i></a>
+                      <a href="#" onclick="window.open(waUrl('<%= lead.mobile %>',{name:'<%= (lead.full_name||'').replace(/'/g,"\\'") %>',phone:'<%= lead.mobile %>',project:'<%= (proj.name||'').replace(/'/g,"\\'") %>',status:'<%= (lead.status||'').replace(/'/g,"\\'") %>',assigned_to:'<%= (lead.assigned_name||'').replace(/'/g,"\\'") %>'}));return false;" class="btn btn-xs text-white py-0 px-1" title="WhatsApp" style="background:#25D366;border-color:#25D366;"><i class="bi bi-whatsapp"></i></a>
                     </div>
                   </td>
                 </tr>
@@ -182,7 +182,7 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
                 </span>
                 <div class="d-flex gap-1">
                   <a href="tel:<%= lead.mobile %>" class="btn btn-sm btn-outline-success" style="font-size:.8rem; padding:3px 8px;"><i class="bi bi-telephone"></i></a>
-                  <a href="https://wa.me/<%= lead.mobile.replace(/\D/g,'') %>" target="_blank" class="btn btn-sm text-white" style="font-size:.8rem; padding:3px 8px; background:#25D366;"><i class="bi bi-whatsapp"></i></a>
+                  <a href="#" onclick="window.open(waUrl('<%= lead.mobile %>',{name:'<%= (lead.full_name||'').replace(/'/g,"\\'") %>',phone:'<%= lead.mobile %>',project:'<%= (proj.name||'').replace(/'/g,"\\'") %>',status:'<%= (lead.status||'').replace(/'/g,"\\'") %>',assigned_to:'<%= (lead.assigned_name||'').replace(/'/g,"\\'") %>'}));return false;" class="btn btn-sm text-white" style="font-size:.8rem; padding:3px 8px; background:#25D366;"><i class="bi bi-whatsapp"></i></a>
                   <a href="/leads/<%= lead.id %>" class="btn btn-sm btn-outline-primary" style="font-size:.8rem; padding:3px 8px;">View</a>
                 </div>
               </div>
@@ -232,7 +232,7 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
                 <td>
                   <div class="d-flex gap-1">
                     <a href="tel:<%= lead.mobile %>" class="btn btn-xs btn-outline-success btn-sm py-0 px-1" title="Call"><i class="bi bi-telephone"></i></a>
-                    <a href="https://wa.me/<%= lead.mobile.replace(/\D/g,'') %>" target="_blank" class="btn btn-xs btn-sm py-0 px-1 text-white" title="WhatsApp" style="background:#25D366;border-color:#25D366;"><i class="bi bi-whatsapp"></i></a>
+                    <a href="#" onclick="window.open(waUrl('<%= lead.mobile %>',{name:'<%= (lead.full_name||'').replace(/'/g,"\\'") %>',phone:'<%= lead.mobile %>',project:'<%= (lead.project_name||'').replace(/'/g,"\\'") %>',status:'<%= (lead.status||'').replace(/'/g,"\\'") %>',assigned_to:'<%= (lead.assigned_name||'').replace(/'/g,"\\'") %>'}));return false;" class="btn btn-xs btn-sm py-0 px-1 text-white" title="WhatsApp" style="background:#25D366;border-color:#25D366;"><i class="bi bi-whatsapp"></i></a>
                     <a href="/leads/<%= lead.id %>" class="btn btn-xs btn-outline-primary btn-sm py-0 px-1" title="View"><i class="bi bi-eye"></i></a>
                   </div>
                 </td>
@@ -264,7 +264,7 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
               </span>
               <div class="d-flex gap-2">
                 <a href="tel:<%= lead.mobile %>" class="btn btn-sm btn-outline-success" style="font-size:.88rem; padding:5px 12px;"><i class="bi bi-telephone"></i></a>
-                <a href="https://wa.me/<%= lead.mobile.replace(/\D/g,'') %>" target="_blank" class="btn btn-sm text-white" style="font-size:.88rem; padding:5px 12px; background:#25D366;"><i class="bi bi-whatsapp"></i></a>
+                <a href="#" onclick="window.open(waUrl('<%= lead.mobile %>',{name:'<%= (lead.full_name||'').replace(/'/g,"\\'") %>',phone:'<%= lead.mobile %>',project:'<%= (lead.project_name||'').replace(/'/g,"\\'") %>',status:'<%= (lead.status||'').replace(/'/g,"\\'") %>',assigned_to:'<%= (lead.assigned_name||'').replace(/'/g,"\\'") %>'}));return false;" class="btn btn-sm text-white" style="font-size:.88rem; padding:5px 12px; background:#25D366;"><i class="bi bi-whatsapp"></i></a>
                 <a href="/leads/<%= lead.id %>" class="btn btn-sm btn-outline-primary" style="font-size:.88rem; padding:5px 12px;">View</a>
               </div>
             </div>

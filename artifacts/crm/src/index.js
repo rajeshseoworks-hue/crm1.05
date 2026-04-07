@@ -24,6 +24,25 @@ async function initDb() {
         console.log('Schema created.');
       }
     }
+    const wtCheck = await query(
+      "SELECT COUNT(*) as cnt FROM information_schema.tables WHERE table_name = 'whatsapp_templates'"
+    );
+    if (parseInt(wtCheck[0].cnt || wtCheck[0].count || '0') === 0) {
+      console.log('Creating whatsapp_templates table...');
+      await query(`
+        CREATE TABLE whatsapp_templates (
+          id SERIAL PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          name VARCHAR(100) NOT NULL,
+          body TEXT NOT NULL,
+          is_active BOOLEAN DEFAULT FALSE,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      console.log('whatsapp_templates table created.');
+    }
+
     const userCheck = await query("SELECT COUNT(*) as cnt FROM users");
     const userCount = parseInt(userCheck[0].cnt || userCheck[0].count || '0');
     if (userCount === 0) {

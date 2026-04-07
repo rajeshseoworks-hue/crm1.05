@@ -16,6 +16,7 @@ const customFieldsRoutes = require('./routes/customFields');
 const profileRoutes = require('./routes/profile');
 const statusesRoutes = require('./routes/statuses');
 const sourcesRoutes = require('./routes/sources');
+const waTemplatesRoutes = require('./routes/waTemplates');
 
 const app = express();
 
@@ -114,6 +115,22 @@ app.use((req, res, next) => {
   });
 });
 
+app.use(async (req, res, next) => {
+  if (req.session.user) {
+    try {
+      const { queryOne } = require('./db/connection');
+      const activeTpl = await queryOne(
+        'SELECT body FROM whatsapp_templates WHERE user_id = ? AND is_active = true LIMIT 1',
+        [req.session.user.id]
+      );
+      res.locals.waTemplateBody = activeTpl ? activeTpl.body : null;
+    } catch (e) {
+      res.locals.waTemplateBody = null;
+    }
+  }
+  next();
+});
+
 app.use('/dashboard', dashboardRoutes);
 app.use('/leads', leadsRoutes);
 app.use('/projects', projectsRoutes);
@@ -123,6 +140,7 @@ app.use('/custom-fields', customFieldsRoutes);
 app.use('/statuses', statusesRoutes);
 app.use('/sources', sourcesRoutes);
 app.use('/profile', profileRoutes);
+app.use('/wa-templates', waTemplatesRoutes);
 
 app.use((req, res) => {
   res.status(404).render('error', { title: 'Page Not Found', message: 'The page you requested does not exist.', code: 404 });
