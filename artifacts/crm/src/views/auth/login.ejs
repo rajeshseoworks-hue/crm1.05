@@ -126,18 +126,15 @@
       background: linear-gradient(90deg, transparent, rgba(255,255,255,.2), transparent);
     }
     .logo-mark {
-      width: 56px;
-      height: 56px;
-      border-radius: 16px;
-      background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%);
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      width: 72px;
+      height: 72px;
+      border-radius: 18px;
+      overflow: hidden;
       margin: 0 auto 1rem;
       position: relative;
       box-shadow: 0 8px 32px rgba(59,130,246,.3);
     }
-    .logo-mark svg { width: 28px; height: 28px; }
+    .logo-mark img { width: 100%; height: 100%; object-fit: cover; }
     .brand-name {
       font-size: 1.5rem;
       font-weight: 800;
@@ -290,11 +287,7 @@
     <div class="login-card">
       <div class="text-center mb-4">
         <div class="logo-mark">
-          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M3 9.5L12 4L21 9.5V20C21 20.5523 20.5523 21 20 21H4C3.44772 21 3 20.5523 3 20V9.5Z" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M9 21V13H15V21" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="12" cy="9" r="1.5" fill="white"/>
-          </svg>
+          <img src="/img/logo.png" alt="LeadsLMS">
         </div>
         <div class="brand-name">Leads<span>LMS</span></div>
         <div class="brand-tagline">Real Estate Lead Management</div>
