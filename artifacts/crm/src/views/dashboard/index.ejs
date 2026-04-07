@@ -31,10 +31,11 @@ function escHtml(str) { return String(str).replace(/&/g,'&amp;').replace(/</g,'&
 function sBadge(s) { return '<span class="badge badge-status-' + (statusColorMap[s]||'secondary') + '">' + escHtml(s) + '</span>'; }
 const todayStr = new Date().toISOString().split('T')[0];
 
+const overviewStatusKeys = ['new','interested','hot','visit-planned','visit-done'];
 const dashCards = [];
-dashCards.push({ href: '/leads', icon: 'bi-collection-fill', bg: '#f1f5f9', color: '#475569', value: (stats && stats.totalLeads) || 0, label: 'Total Leads' });
 if (typeof statuses !== 'undefined' && statuses) {
   statuses.forEach(s => {
+    if (overviewStatusKeys.indexOf(s.color) === -1) return;
     const cm = badgeBgMap[s.color] || badgeBgMap['secondary'];
     dashCards.push({
       href: '/leads?status=' + encodeURIComponent(s.name),
