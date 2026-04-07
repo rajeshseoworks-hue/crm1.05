@@ -9,13 +9,17 @@ function getPool() {
   if (_pool) return _pool;
   if (isPostgres) {
     const { Pool } = require('pg');
-    _pool = new Pool({
+    const poolConfig = {
       host: process.env.PGHOST || 'helium',
       port: parseInt(process.env.PGPORT || '5432'),
       database: process.env.PGDATABASE || 'heliumdb',
       user: process.env.PGUSER || 'postgres',
       password: process.env.PGPASSWORD || 'password',
-    });
+    };
+    if (process.env.NODE_ENV === 'production' || process.env.PGSSLMODE) {
+      poolConfig.ssl = { rejectUnauthorized: false };
+    }
+    _pool = new Pool(poolConfig);
     _pool._isPostgres = true;
   } else {
     const mysql = require('mysql2/promise');
