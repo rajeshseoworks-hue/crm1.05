@@ -202,6 +202,7 @@
       <div class="nav-section">Settings</div>
       <a href="/statuses" class="nav-link <%= (title && title.includes('Status')) ? 'active' : '' %>"><i class="bi bi-tags-fill"></i> Lead Statuses</a>
       <a href="/sources" class="nav-link <%= (title && title.includes('Source')) ? 'active' : '' %>"><i class="bi bi-broadcast"></i> Lead Sources</a>
+      <a href="/integrations" class="nav-link <%= (title && title.includes('Integration')) ? 'active' : '' %>"><i class="bi bi-plug-fill"></i> Integrations</a>
       <% } %>
       <div class="nav-section">Reports</div>
       <% if (user && user.role === 'staff') { %>

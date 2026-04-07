@@ -2,7 +2,7 @@ require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') }
 const fs = require('fs');
 const path = require('path');
 const app = require('./app');
-const { getPool, query } = require('./db/connection');
+const { getPool, query, queryOne, execute } = require('./db/connection');
 
 const PORT = process.env.PORT || 3000;
 
@@ -41,6 +41,58 @@ async function initDb() {
         )
       `);
       console.log('whatsapp_templates table created.');
+    }
+
+    const intCheck = await query(
+      "SELECT COUNT(*) as cnt FROM information_schema.tables WHERE table_name = 'integrations'"
+    );
+    if (parseInt(intCheck[0].cnt || intCheck[0].count || '0') === 0) {
+      console.log('Creating integrations tables...');
+      await query(`
+        CREATE TABLE integrations (
+          id SERIAL PRIMARY KEY,
+          source_key VARCHAR(50) NOT NULL UNIQUE,
+          source_name VARCHAR(100) NOT NULL,
+          status VARCHAR(20) DEFAULT 'not_connected',
+          api_key VARCHAR(100),
+          settings TEXT DEFAULT '{}',
+          last_sync_at TIMESTAMP,
+          last_error TEXT,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      await query(`
+        CREATE TABLE integration_mappings (
+          id SERIAL PRIMARY KEY,
+          integration_id INTEGER NOT NULL REFERENCES integrations(id) ON DELETE CASCADE,
+          external_ref VARCHAR(255) NOT NULL,
+          project_id INTEGER REFERENCES projects(id),
+          default_status VARCHAR(50) DEFAULT 'New Lead',
+          default_assigned_to INTEGER REFERENCES users(id),
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      await query(`
+        CREATE TABLE integration_logs (
+          id SERIAL PRIMARY KEY,
+          integration_id INTEGER NOT NULL REFERENCES integrations(id) ON DELETE CASCADE,
+          event_type VARCHAR(50) NOT NULL,
+          status VARCHAR(20) NOT NULL,
+          payload TEXT,
+          error_message TEXT,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      console.log('Integrations tables created.');
+    }
+
+    const integrationSources = ['Facebook Lead Ads', '99acres', 'MagicBricks', 'Housing', 'WhatsApp Business API'];
+    for (const src of integrationSources) {
+      const exists = await queryOne('SELECT id FROM lead_sources WHERE name = ?', [src]);
+      if (!exists) {
+        await execute("INSERT INTO lead_sources (name, status) VALUES (?, 'active')", [src]);
+      }
     }
 
     const userCheck = await query("SELECT COUNT(*) as cnt FROM users");

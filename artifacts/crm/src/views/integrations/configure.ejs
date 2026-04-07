@@ -1,0 +1,225 @@
+<%
+function escHtml(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+const statusBadge = {
+  connected: { cls: 'bg-success', text: 'Connected' },
+  not_connected: { cls: 'bg-secondary', text: 'Not Connected' },
+  error: { cls: 'bg-danger', text: 'Error' },
+  disabled: { cls: 'bg-warning text-dark', text: 'Disabled' }
+}[integration ? integration.status : 'not_connected'] || { cls: 'bg-secondary', text: 'Not Connected' };
+%>
+
+<div class="mb-3">
+  <a href="/integrations" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back to Integrations</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi <%= connector.icon %>" style="font-size:1.2rem; color:<%= connector.color %>;"></i>
+          <span><%= connector.name %></span>
+        </div>
+        <span class="badge <%= statusBadge.cls %>"><%= statusBadge.text %></span>
+      </div>
+      <div class="card-body">
+        <% if (!integration || integration.status === 'not_connected' || integration.status === 'disabled') { %>
+          <p class="text-muted"><%= connector.description %></p>
+          <form action="/integrations/<%= connector.key %>/enable" method="POST">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-plug me-1"></i>Enable Integration</button>
+          </form>
+        <% } else { %>
+          <div class="mb-3">
+            <label class="form-label fw-semibold" style="font-size:.85rem;">Webhook URL</label>
+            <div class="input-group">
+              <input type="text" class="form-control form-control-sm" readonly value="<%= webhookBase %>/api/webhook/<%= connector.key %>?api_key=<%= integration.api_key %>" id="webhookUrl" style="font-size:.82rem;">
+              <button class="btn btn-sm btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('webhookUrl').value);this.innerHTML='Copied!';setTimeout(()=>{this.innerHTML='Copy'},1500)">Copy</button>
+            </div>
+            <div class="form-text" style="font-size:.75rem;">Send lead data as JSON POST to this URL. Include <code>x-api-key</code> header or <code>api_key</code> query parameter.</div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold" style="font-size:.85rem;">API Key</label>
+            <div class="d-flex gap-2 align-items-center">
+              <code style="font-size:.8rem; background:#f1f5f9; padding:4px 8px; border-radius:4px; word-break:break-all;"><%= integration.api_key %></code>
+              <form action="/integrations/<%= connector.key %>/regenerate-key" method="POST" style="display:inline;" onsubmit="return confirm('Regenerate API key? Old key will stop working.')">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button type="submit" class="btn btn-sm btn-outline-warning"><i class="bi bi-arrow-repeat"></i></button>
+              </form>
+            </div>
+          </div>
+
+          <% if (integration.last_sync_at) { %>
+          <div style="font-size:.82rem; color:#64748b;" class="mb-2">
+            <i class="bi bi-clock me-1"></i>Last sync: <%= String(integration.last_sync_at).slice(0, 19) %>
+          </div>
+          <% } %>
+          <% if (integration.last_error) { %>
+          <div class="alert alert-danger py-1 px-2" style="font-size:.82rem;"><i class="bi bi-exclamation-triangle me-1"></i><%= integration.last_error %></div>
+          <% } %>
+
+          <hr>
+
+          <div class="mb-3">
+            <h6 style="font-size:.9rem;"><i class="bi bi-braces me-1"></i>Expected JSON Payload</h6>
+            <% if (connector.key === 'whatsapp') { %>
+            <pre style="font-size:.75rem; background:#f1f5f9; padding:12px; border-radius:6px; overflow-x:auto;">{
+  "phone": "919876543210",
+  "name": "Customer Name",
+  "message": "I am interested in the property",
+  "timestamp": "2025-01-15T10:30:00Z"
+}</pre>
+            <% } else { %>
+            <pre style="font-size:.75rem; background:#f1f5f9; padding:12px; border-radius:6px; overflow-x:auto;">{
+  "full_name": "Lead Name",
+  "mobile": "919876543210",
+  "email": "lead@example.com",
+  "message": "I am interested in 2BHK",
+  "campaign": "Campaign or Form Name",
+  "city": "Mumbai",
+  "budget": "50L-1Cr",
+  "external_ref": "campaign_id_or_form_id"
+}</pre>
+            <% } %>
+          </div>
+        <% } %>
+      </div>
+    </div>
+
+    <% if (integration && integration.status !== 'not_connected' && integration.status !== 'disabled') { %>
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-map me-1"></i>Source-to-Project Mappings</span>
+        <span class="badge bg-secondary"><%= mappings.length %></span>
+      </div>
+      <div class="card-body">
+        <p class="text-muted" style="font-size:.82rem;">Map external campaign/form/listing references to CRM projects. Use <code>*</code> as external ref for a catch-all default mapping.</p>
+
+        <% if (mappings.length) { %>
+        <div class="table-responsive mb-3">
+          <table class="table table-sm" style="font-size:.85rem;">
+            <thead><tr><th>External Ref</th><th>Project</th><th>Default Status</th><th>Assigned To</th><th></th></tr></thead>
+            <tbody>
+              <% mappings.forEach(m => { %>
+              <tr>
+                <td><code><%= m.external_ref %></code></td>
+                <td><%= m.project_name || 'Unassigned' %></td>
+                <td><%= m.default_status %></td>
+                <td><%= m.default_assigned_to || '-' %></td>
+                <td>
+                  <form action="/integrations/<%= connector.key %>/mappings/<%= m.id %>/delete" method="POST" style="display:inline;" onsubmit="return confirm('Delete this mapping?')">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button class="btn btn-sm btn-outline-danger py-0 px-1"><i class="bi bi-trash"></i></button>
+                  </form>
+                </td>
+              </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+        <% } %>
+
+        <form action="/integrations/<%= connector.key %>/mappings" method="POST" class="row g-2 align-items-end">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="col-md-3">
+            <label class="form-label" style="font-size:.8rem;">External Ref / Campaign</label>
+            <input type="text" name="external_ref" class="form-control form-control-sm" required placeholder="e.g. form_id or *">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label" style="font-size:.8rem;">Project</label>
+            <select name="project_id" class="form-select form-select-sm" required>
+              <option value="">Select Project</option>
+              <% projects.forEach(p => { %>
+              <option value="<%= p.id %>"><%= p.name %></option>
+              <% }); %>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label" style="font-size:.8rem;">Default Status</label>
+            <input type="text" name="default_status" class="form-control form-control-sm" value="New Lead">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label" style="font-size:.8rem;">Assign To</label>
+            <select name="default_assigned_to" class="form-select form-select-sm">
+              <option value="">None</option>
+              <% users.forEach(u => { %>
+              <option value="<%= u.id %>"><%= u.name %></option>
+              <% }); %>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <button type="submit" class="btn btn-sm btn-primary w-100"><i class="bi bi-plus-lg me-1"></i>Add</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><i class="bi bi-list-ul me-1"></i>Recent Webhook Logs</div>
+      <div class="card-body p-0">
+        <% if (recentLogs.length) { %>
+        <div class="table-responsive">
+          <table class="table table-sm mb-0" style="font-size:.8rem;">
+            <thead><tr><th>Time</th><th>Event</th><th>Status</th><th>Details</th></tr></thead>
+            <tbody>
+              <% recentLogs.forEach(log => {
+                const sCls = log.status === 'created' ? 'text-success' : (log.status === 'updated' ? 'text-primary' : (log.status === 'error' ? 'text-danger' : 'text-muted'));
+              %>
+              <tr>
+                <td><small><%= String(log.created_at).slice(0,19) %></small></td>
+                <td><%= log.event_type %></td>
+                <td><span class="<%= sCls %> fw-semibold"><%= log.status %></span></td>
+                <td>
+                  <% if (log.error_message) { %>
+                    <span class="text-danger"><%= log.error_message.slice(0,80) %></span>
+                  <% } else { %>
+                    <small class="text-muted">OK</small>
+                  <% } %>
+                </td>
+              </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+        <% } else { %>
+        <div class="text-center py-3 text-muted" style="font-size:.85rem;">No webhook events received yet.</div>
+        <% } %>
+      </div>
+    </div>
+    <% } %>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header">Setup Guide</div>
+      <div class="card-body" style="font-size:.85rem;">
+        <% if (connector.key === 'facebook') { %>
+        <ol class="mb-0" style="padding-left:1.2rem;">
+          <li class="mb-2">Enable this integration to get your webhook URL and API key.</li>
+          <li class="mb-2">In Facebook Business Manager, go to your Lead Ad form settings.</li>
+          <li class="mb-2">Set up a webhook or use a tool like Zapier to forward lead data to the webhook URL above.</li>
+          <li class="mb-2">Create a source mapping to link your Facebook campaign/form to a CRM project.</li>
+          <li class="mb-2">New leads will appear automatically in your CRM.</li>
+        </ol>
+        <% } else if (connector.key === 'whatsapp') { %>
+        <ol class="mb-0" style="padding-left:1.2rem;">
+          <li class="mb-2">Enable this integration to get your webhook URL.</li>
+          <li class="mb-2">In your WhatsApp Business API provider (e.g. Twilio, WATI, Interakt), set up a webhook for incoming messages.</li>
+          <li class="mb-2">Point the webhook to the URL above.</li>
+          <li class="mb-2">Customer replies will be matched to existing leads by phone number and logged in their activity history.</li>
+          <li class="mb-2">Unmatched numbers will create new leads automatically.</li>
+        </ol>
+        <% } else { %>
+        <ol class="mb-0" style="padding-left:1.2rem;">
+          <li class="mb-2">Enable this integration to get your webhook URL and API key.</li>
+          <li class="mb-2">Configure your <%= connector.name %> account or use a middleware (like Zapier/Pabbly) to forward enquiry leads to the webhook URL.</li>
+          <li class="mb-2">Create a source mapping to link your listing/campaign IDs to CRM projects.</li>
+          <li class="mb-2">Duplicate leads (same phone number) will be merged — new enquiries are logged as activity on the existing lead.</li>
+          <li class="mb-2">Use <code>*</code> as a catch-all mapping to route all unmapped leads to a default project.</li>
+        </ol>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</div>

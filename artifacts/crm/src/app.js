@@ -17,6 +17,8 @@ const profileRoutes = require('./routes/profile');
 const statusesRoutes = require('./routes/statuses');
 const sourcesRoutes = require('./routes/sources');
 const waTemplatesRoutes = require('./routes/waTemplates');
+const integrationsRoutes = require('./routes/integrations');
+const webhooksRoutes = require('./routes/webhooks');
 
 const app = express();
 
@@ -54,6 +56,7 @@ app.use((req, res, next) => {
 app.use(express.static(path.join(__dirname, '..', 'public')));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
+app.use('/api/webhook', webhooksRoutes);
 app.use(methodOverride('_method'));
 
 const sessionSecret = process.env.SESSION_SECRET;
@@ -141,6 +144,7 @@ app.use('/statuses', statusesRoutes);
 app.use('/sources', sourcesRoutes);
 app.use('/profile', profileRoutes);
 app.use('/wa-templates', waTemplatesRoutes);
+app.use('/integrations', integrationsRoutes);
 
 app.use((req, res) => {
   res.status(404).render('error', { title: 'Page Not Found', message: 'The page you requested does not exist.', code: 404 });

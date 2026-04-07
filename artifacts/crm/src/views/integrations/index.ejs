@@ -1,0 +1,48 @@
+<div class="mb-3">
+  <p class="text-muted" style="font-size:.9rem;">Connect external lead sources to automatically receive and manage leads from all channels in one place.</p>
+</div>
+
+<div class="row g-3">
+  <% connectors.forEach(c => {
+    const statusBadge = {
+      connected: { cls: 'bg-success', text: 'Connected' },
+      not_connected: { cls: 'bg-secondary', text: 'Not Connected' },
+      error: { cls: 'bg-danger', text: 'Error' },
+      disabled: { cls: 'bg-warning text-dark', text: 'Disabled' }
+    }[c.status] || { cls: 'bg-secondary', text: c.status };
+  %>
+  <div class="col-md-6 col-lg-4">
+    <div class="card h-100" style="border-left: 4px solid <%= c.color %>;">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi <%= c.icon %>" style="font-size:1.5rem; color:<%= c.color %>;"></i>
+            <h6 class="mb-0"><%= c.name %></h6>
+          </div>
+          <span class="badge <%= statusBadge.cls %>" style="font-size:.7rem;"><%= statusBadge.text %></span>
+        </div>
+        <p class="text-muted mb-3" style="font-size:.82rem;"><%= c.description %></p>
+        <% if (c.last_sync_at) { %>
+          <div style="font-size:.75rem; color:#94a3b8;" class="mb-2">
+            <i class="bi bi-clock me-1"></i>Last sync: <%= String(c.last_sync_at).slice(0, 19) %>
+          </div>
+        <% } %>
+        <% if (c.status === 'error' && c.last_error) { %>
+          <div class="alert alert-danger py-1 px-2 mb-2" style="font-size:.75rem;"><%= c.last_error.slice(0, 100) %></div>
+        <% } %>
+        <div class="d-flex gap-2">
+          <a href="/integrations/<%= c.key %>/configure" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-gear me-1"></i>Configure
+          </a>
+          <% if (c.status === 'connected' || c.status === 'error') { %>
+            <form action="/integrations/<%= c.key %>/disable" method="POST" style="display:inline;">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button type="submit" class="btn btn-sm btn-outline-secondary">Disable</button>
+            </form>
+          <% } %>
+        </div>
+      </div>
+    </div>
+  </div>
+  <% }); %>
+</div>
