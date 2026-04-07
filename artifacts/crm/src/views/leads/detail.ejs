@@ -1,10 +1,8 @@
 <%
-const statusClasses = {
-  'New Lead':'badge-status-new','Contacted':'badge-status-contacted',
-  'Interested':'badge-status-interested','Not Interested':'badge-status-not-interested',
-  'HOT Client':'badge-status-hot','Visit Planned':'badge-status-visit-planned',
-  'Visit Done':'badge-status-visit-done','Booked':'badge-status-booked'
-};
+const statusColorMap = {};
+if (typeof statuses !== 'undefined' && statuses) {
+  statuses.forEach(s => { statusColorMap[s.name] = s.color; });
+}
 %>
 <div class="mb-3">
   <a href="/leads" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back to Leads</a>
@@ -16,7 +14,7 @@ const statusClasses = {
       <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
         <span>Lead Details</span>
         <div class="d-flex gap-2 align-items-center">
-          <span class="badge <%= statusClasses[lead.status] || 'bg-secondary' %>" style="font-size:.8rem;"><%= lead.status %></span>
+          <span class="badge badge-status-<%= statusColorMap[lead.status] || 'secondary' %>" style="font-size:.8rem;"><%= lead.status %></span>
           <a href="/leads/<%= lead.id %>/edit" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil me-1"></i>Edit</a>
         </div>
       </div>

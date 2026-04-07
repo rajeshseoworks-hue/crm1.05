@@ -1,0 +1,31 @@
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div></div>
+  <a href="/sources/new" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Add Source</a>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead>
+        <tr><th>Name</th><th>Status</th><th>Created</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        <% sources.forEach(s => { %>
+          <tr>
+            <td class="fw-semibold"><%= s.name %></td>
+            <td><span class="badge <%= s.status === 'active' ? 'bg-success' : 'bg-secondary' %>" style="font-size:.65rem;"><%= s.status %></span></td>
+            <td><small style="color:#94a3b8;"><%= s.created_at ? String(s.created_at).slice(0,10) : '' %></small></td>
+            <td class="table-actions">
+              <a href="/sources/<%= s.id %>/edit" class="btn btn-sm btn-outline-primary" style="font-size:.75rem;">Edit</a>
+              <form action="/sources/<%= s.id %>/toggle" method="POST" class="d-inline">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="btn btn-sm <%= s.status==='active'?'btn-outline-warning':'btn-outline-success' %>" style="font-size:.75rem;"><%= s.status==='active'?'Deactivate':'Activate' %></button>
+              </form>
+            </td>
+          </tr>
+        <% }); %>
+        <% if (!sources.length) { %><tr><td colspan="4" class="empty-state"><i class="bi bi-broadcast"></i>No sources found.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</div>

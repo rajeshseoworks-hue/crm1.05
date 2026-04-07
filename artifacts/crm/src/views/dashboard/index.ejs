@@ -1,22 +1,53 @@
 <%
-const statusClasses = {
-  'New Lead': 'badge-status-new', 'Contacted': 'badge-status-contacted',
-  'Interested': 'badge-status-interested', 'Not Interested': 'badge-status-not-interested',
-  'HOT Client': 'badge-status-hot', 'Visit Planned': 'badge-status-visit-planned',
-  'Visit Done': 'badge-status-visit-done', 'Booked': 'badge-status-booked'
+const statusColorMap = {};
+if (typeof statuses !== 'undefined' && statuses) {
+  statuses.forEach(s => { statusColorMap[s.name] = s.color; });
+}
+
+const badgeBgMap = {
+  'new': { bg: '#dbeafe', color: '#1d4ed8' },
+  'contacted': { bg: '#fef3c7', color: '#b45309' },
+  'interested': { bg: '#d1fae5', color: '#047857' },
+  'not-interested': { bg: '#fce7f3', color: '#be185d' },
+  'hot': { bg: '#fed7aa', color: '#ea580c' },
+  'visit-planned': { bg: '#e0e7ff', color: '#4338ca' },
+  'visit-done': { bg: '#ccfbf1', color: '#0f766e' },
+  'booked': { bg: '#d1fae5', color: '#065f46' },
+  'secondary': { bg: '#f1f5f9', color: '#475569' },
 };
-function sBadge(s) { return '<span class="badge ' + (statusClasses[s]||'bg-secondary') + '">' + s + '</span>'; }
+const iconMap = {
+  'new': 'bi-person-plus-fill',
+  'contacted': 'bi-telephone-fill',
+  'interested': 'bi-hand-thumbs-up-fill',
+  'not-interested': 'bi-hand-thumbs-down-fill',
+  'hot': 'bi-fire',
+  'visit-planned': 'bi-geo-alt-fill',
+  'visit-done': 'bi-check-circle-fill',
+  'booked': 'bi-trophy-fill',
+  'secondary': 'bi-tag-fill',
+};
+
+function sBadge(s) { return '<span class="badge badge-status-' + (statusColorMap[s]||'secondary') + '">' + s + '</span>'; }
 const todayStr = new Date().toISOString().split('T')[0];
 
-const dashCards = [
-  { href: '/leads?status=New+Lead', icon: 'bi-person-plus-fill', bg: '#dbeafe', color: '#2563eb', value: stats.newLeads || 0, label: 'New Leads' },
-  { href: '/leads?followup_type=today', icon: 'bi-calendar-check-fill', bg: '#fef3c7', color: '#d97706', value: stats.todayFollowup || 0, label: "Today's Follow-up" },
-  { href: '/leads?followup_type=due', icon: 'bi-exclamation-circle-fill', bg: '#fce7f3', color: '#db2777', value: stats.dueFollowup || 0, label: 'Due Follow-up' },
-  { href: '/leads?status=HOT+Client', icon: 'bi-fire', bg: '#fed7aa', color: '#ea580c', value: stats.hotClients || 0, label: 'HOT Clients' },
-  { href: '/leads?status=Visit+Planned', icon: 'bi-geo-alt-fill', bg: '#e0e7ff', color: '#4f46e5', value: stats.visitProspects || 0, label: 'Visit Planned' },
-  { href: '/leads?status=Visit+Done', icon: 'bi-check-circle-fill', bg: '#ccfbf1', color: '#0d9488', value: stats.visitDone || 0, label: 'Visit Done' },
-  { href: '/leads?status=Booked', icon: 'bi-trophy-fill', bg: '#d1fae5', color: '#059669', value: stats.bookings || 0, label: 'Bookings' }
-];
+const dashCards = [];
+if (typeof statuses !== 'undefined' && statuses) {
+  statuses.forEach(s => {
+    const cm = badgeBgMap[s.color] || badgeBgMap['secondary'];
+    dashCards.push({
+      href: '/leads?status=' + encodeURIComponent(s.name),
+      icon: iconMap[s.color] || 'bi-tag-fill',
+      bg: cm.bg,
+      color: cm.color,
+      value: (statusCounts && statusCounts[s.name]) || 0,
+      label: s.name
+    });
+  });
+}
+dashCards.push(
+  { href: '/leads?followup_type=today', icon: 'bi-calendar-check-fill', bg: '#fef3c7', color: '#d97706', value: (stats && stats.todayFollowup) || 0, label: "Today's Follow-up" },
+  { href: '/leads?followup_type=due', icon: 'bi-exclamation-circle-fill', bg: '#fce7f3', color: '#db2777', value: (stats && stats.dueFollowup) || 0, label: 'Due Follow-up' }
+);
 
 const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d9488','#d97706','#dc2626'];
 %>
@@ -38,7 +69,9 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
 <% if (typeof projectCards !== 'undefined' && projectCards && projectCards.length) { %>
 <div class="d-flex align-items-center justify-content-between mb-3">
   <h6 style="font-weight:700; font-size:1.1rem; color:var(--text-primary); margin:0;">Project Overview</h6>
+  <% if (user && user.role === 'admin') { %>
   <a href="/projects" class="btn btn-sm btn-outline-secondary">All Projects</a>
+  <% } %>
 </div>
 
 <div class="row g-2 g-md-3 mb-4">
@@ -48,16 +81,24 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
 
     const projStats = [
       { label: 'Total', value: proj.total, href: '/leads?' + pq, icon: 'bi-collection-fill', bg: '#f1f5f9', color: '#475569' },
-      { label: 'New', value: proj.newLeads, href: '/leads?' + pq + '&status=New+Lead', icon: 'bi-person-plus-fill', bg: '#dbeafe', color: '#2563eb' },
-      { label: 'Contacted', value: proj.contacted, href: '/leads?' + pq + '&status=Contacted', icon: 'bi-telephone-fill', bg: '#fef3c7', color: '#d97706' },
-      { label: 'Interested', value: proj.interested, href: '/leads?' + pq + '&status=Interested', icon: 'bi-hand-thumbs-up-fill', bg: '#d1fae5', color: '#059669' },
-      { label: 'HOT', value: proj.hotClients, href: '/leads?' + pq + '&status=HOT+Client', icon: 'bi-fire', bg: '#fed7aa', color: '#ea580c' },
-      { label: 'Due F/U', value: proj.dueFollowup, href: '/leads?' + pq + '&followup_type=due', icon: 'bi-exclamation-circle-fill', bg: '#fce7f3', color: '#db2777' },
-      { label: "Today's F/U", value: proj.todayFollowup, href: '/leads?' + pq + '&followup_type=today', icon: 'bi-calendar-check-fill', bg: '#fef9c3', color: '#a16207' },
-      { label: 'Visit Plan', value: proj.visitPlanned, href: '/leads?' + pq + '&status=Visit+Planned', icon: 'bi-geo-alt-fill', bg: '#e0e7ff', color: '#4f46e5' },
-      { label: 'Visit Done', value: proj.visitDone, href: '/leads?' + pq + '&status=Visit+Done', icon: 'bi-check-circle-fill', bg: '#ccfbf1', color: '#0d9488' },
-      { label: 'Booked', value: proj.booked, href: '/leads?' + pq + '&status=Booked', icon: 'bi-trophy-fill', bg: '#d1fae5', color: '#065f46' },
     ];
+    if (typeof statuses !== 'undefined' && statuses) {
+      statuses.forEach(s => {
+        const cm = badgeBgMap[s.color] || badgeBgMap['secondary'];
+        projStats.push({
+          label: s.name,
+          value: (proj.statusData && proj.statusData[s.name]) || 0,
+          href: '/leads?' + pq + '&status=' + encodeURIComponent(s.name),
+          icon: iconMap[s.color] || 'bi-tag-fill',
+          bg: cm.bg,
+          color: cm.color
+        });
+      });
+    }
+    projStats.push(
+      { label: 'Due F/U', value: proj.dueFollowup, href: '/leads?' + pq + '&followup_type=due', icon: 'bi-exclamation-circle-fill', bg: '#fce7f3', color: '#db2777' },
+      { label: "Today's F/U", value: proj.todayFollowup, href: '/leads?' + pq + '&followup_type=today', icon: 'bi-calendar-check-fill', bg: '#fef9c3', color: '#a16207' }
+    );
   %>
   <div class="col-12 col-md-6">
     <div class="card project-overview-card" style="overflow:hidden;">

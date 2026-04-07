@@ -13,6 +13,22 @@ async function seed() {
   }
   console.log('Lead sources seeded.');
 
+  // Lead statuses
+  const defaultStatuses = [
+    { name: 'New Lead', color: 'new', sort: 0 },
+    { name: 'Contacted', color: 'contacted', sort: 1 },
+    { name: 'Interested', color: 'interested', sort: 2 },
+    { name: 'Not Interested', color: 'not-interested', sort: 3 },
+    { name: 'HOT Client', color: 'hot', sort: 4 },
+    { name: 'Visit Planned', color: 'visit-planned', sort: 5 },
+    { name: 'Visit Done', color: 'visit-done', sort: 6 },
+    { name: 'Booked', color: 'booked', sort: 7 },
+  ];
+  for (const s of defaultStatuses) {
+    await query('INSERT IGNORE INTO lead_statuses (name, color, sort_order) VALUES (?,?,?)', [s.name, s.color, s.sort]);
+  }
+  console.log('Lead statuses seeded.');
+
   // Admin user
   const adminHash = await bcrypt.hash('Admin@123', 10);
   await query(
@@ -73,6 +89,16 @@ async function seed() {
     staffIds.push(row[0].id);
   }
   console.log('Staff seeded. Login: staff1@recrm.com / Staff@123 (etc)');
+
+  // Populate user_projects for managers and staff
+  for (let i = 0; i < managerIds.length; i++) {
+    await query('INSERT IGNORE INTO user_projects (user_id, project_id) VALUES (?,?)', [managerIds[i], projectIds[i]]);
+  }
+  for (let i = 0; i < staffIds.length; i++) {
+    const projIdx = Math.floor(i / 2);
+    await query('INSERT IGNORE INTO user_projects (user_id, project_id) VALUES (?,?)', [staffIds[i], projectIds[projIdx]]);
+  }
+  console.log('User-project assignments seeded.');
 
   // Custom fields per project
   const customFieldSets = [

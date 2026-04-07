@@ -35,18 +35,26 @@
               </select>
             </div>
             <div class="col-12 col-md-6">
-              <label class="form-label">Project</label>
-              <select name="project_id" class="form-select">
-                <option value="">-- No Project --</option>
-                <% projects.forEach(p => { %><option value="<%= p.id %>" <%= editUser && editUser.project_id==p.id?'selected':'' %>><%= p.name %></option><% }); %>
-              </select>
-            </div>
-            <div class="col-12 col-md-6">
               <label class="form-label">Manager (for staff)</label>
               <select name="manager_id" class="form-select">
                 <option value="">-- No Manager --</option>
                 <% managers.forEach(m => { %><option value="<%= m.id %>" <%= editUser && editUser.manager_id==m.id?'selected':'' %>><%= m.name %></option><% }); %>
               </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label">Assigned Projects</label>
+              <div class="row g-2">
+                <% projects.forEach(p => { %>
+                  <div class="col-6 col-md-4">
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" name="project_ids" value="<%= p.id %>" id="proj_<%= p.id %>"
+                        <%= userProjectIds.includes(p.id) ? 'checked' : '' %>>
+                      <label class="form-check-label" for="proj_<%= p.id %>"><%= p.name %></label>
+                    </div>
+                  </div>
+                <% }); %>
+              </div>
+              <small class="form-text" style="color:#94a3b8;">Select one or more projects for this user.</small>
             </div>
             <div class="col-12 col-md-6">
               <label class="form-label">Status</label>

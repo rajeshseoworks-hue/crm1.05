@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
 const csrf = require('csurf');
-const { queryOne } = require('../db/connection');
+const { queryOne, query } = require('../db/connection');
 
 const csrfProtection = csrf();
 
@@ -31,12 +31,15 @@ router.post('/login', csrfProtection, async (req, res) => {
       req.flash('error', 'Invalid email or password.');
       return res.redirect('/auth/login');
     }
+    const userProjects = await query('SELECT project_id FROM user_projects WHERE user_id = ?', [user.id]);
+    const project_ids = userProjects.map(r => r.project_id);
     req.session.user = {
       id: user.id,
       name: user.name,
       email: user.email,
       role: user.role,
       project_id: user.project_id,
+      project_ids: project_ids,
       manager_id: user.manager_id
     };
     req.flash('success', `Welcome back, ${user.name}!`);

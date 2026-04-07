@@ -1,0 +1,48 @@
+<div class="mb-3">
+  <a href="/statuses" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back</a>
+</div>
+
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-body">
+        <form action="/statuses<%= editStatus ? '/' + editStatus.id : '' %>" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label">Status Name <span class="text-danger">*</span></label>
+              <input type="text" name="name" class="form-control" value="<%= editStatus ? editStatus.name : '' %>" required placeholder="e.g. Follow-up Scheduled">
+            </div>
+            <div class="col-12 col-md-6">
+              <label class="form-label">Color Key</label>
+              <select name="color" class="form-select">
+                <% const colors = [
+                  {val:'new',label:'Blue (New Lead)'},
+                  {val:'contacted',label:'Amber (Contacted)'},
+                  {val:'interested',label:'Green (Interested)'},
+                  {val:'not-interested',label:'Pink (Not Interested)'},
+                  {val:'hot',label:'Orange (HOT)'},
+                  {val:'visit-planned',label:'Indigo (Visit Planned)'},
+                  {val:'visit-done',label:'Teal (Visit Done)'},
+                  {val:'booked',label:'Dark Green (Booked)'},
+                  {val:'secondary',label:'Grey (Default)'}
+                ]; %>
+                <% colors.forEach(c => { %>
+                  <option value="<%= c.val %>" <%= editStatus && editStatus.color===c.val ? 'selected' : (!editStatus && c.val==='secondary' ? 'selected' : '') %>><%= c.label %></option>
+                <% }); %>
+              </select>
+            </div>
+            <div class="col-12 col-md-6">
+              <label class="form-label">Sort Order</label>
+              <input type="number" name="sort_order" class="form-control" value="<%= editStatus ? editStatus.sort_order : 0 %>" min="0">
+            </div>
+          </div>
+          <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check2 me-1"></i><%= editStatus ? 'Update' : 'Create' %> Status</button>
+            <a href="/statuses" class="btn btn-outline-secondary">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>

@@ -32,7 +32,26 @@ CREATE TABLE IF NOT EXISTS projects (
 CREATE TABLE IF NOT EXISTS lead_sources (
   id SERIAL PRIMARY KEY,
   name VARCHAR(100) NOT NULL UNIQUE,
+  status VARCHAR(10) NOT NULL DEFAULT 'active' CHECK (status IN ('active','inactive')),
   created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Lead Statuses
+CREATE TABLE IF NOT EXISTS lead_statuses (
+  id SERIAL PRIMARY KEY,
+  name VARCHAR(50) NOT NULL UNIQUE,
+  color VARCHAR(20) DEFAULT 'secondary',
+  sort_order SMALLINT NOT NULL DEFAULT 0,
+  status VARCHAR(10) NOT NULL DEFAULT 'active' CHECK (status IN ('active','inactive')),
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- User-Project assignments (many-to-many)
+CREATE TABLE IF NOT EXISTS user_projects (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  UNIQUE (user_id, project_id)
 );
 
 -- Leads
@@ -44,7 +63,7 @@ CREATE TABLE IF NOT EXISTS leads (
   project_id INTEGER NOT NULL REFERENCES projects(id),
   source VARCHAR(100),
   assigned_to INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  status VARCHAR(30) NOT NULL DEFAULT 'New Lead' CHECK (status IN ('New Lead','Contacted','Interested','Not Interested','HOT Client','Visit Planned','Visit Done','Booked')),
+  status VARCHAR(50) NOT NULL DEFAULT 'New Lead',
   next_followup_date DATE,
   next_followup_time TIME,
   last_remark TEXT,

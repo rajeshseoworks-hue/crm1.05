@@ -41,7 +41,7 @@
         <thead>
           <tr>
             <th>Staff</th><th>Fresh</th><th>Acted</th><th>Follow-ups</th>
-            <th>Int.</th><th>Not Int.</th><th>HOT</th><th>V.Plan</th><th>V.Done</th><th>Booked</th>
+            <% if (typeof statuses !== 'undefined' && statuses) { statuses.forEach(s => { %><th title="<%= s.name %>"><%= s.name.length > 10 ? s.name.substring(0,8)+'..' : s.name %></th><% }); } %>
           </tr>
         </thead>
         <tbody>
@@ -49,11 +49,10 @@
             <tr>
               <td class="fw-semibold"><a href="/reports/team?staff_id=<%= s.id %>&period=<%= period %>" class="text-decoration-none"><%= s.name %></a></td>
               <td><%= s.freshAssigned %></td><td><%= s.freshActedOn %></td><td><%= s.oldFollowups %></td>
-              <td><%= s.interested %></td><td><%= s.notInterested %></td><td><%= s.hotClients %></td>
-              <td><%= s.visitPlanned %></td><td><%= s.visitDone %></td><td><%= s.bookings %></td>
+              <% if (typeof statuses !== 'undefined' && statuses) { statuses.forEach(st => { %><td><%= (s.statusCounts && s.statusCounts[st.name]) || 0 %></td><% }); } %>
             </tr>
           <% }); %>
-          <% if (!teamMetrics.length) { %><tr><td colspan="10" class="empty-state"><i class="bi bi-people"></i>No staff found.</td></tr><% } %>
+          <% if (!teamMetrics.length) { %><tr><td colspan="<%= 4 + (typeof statuses !== 'undefined' && statuses ? statuses.length : 0) %>" class="empty-state"><i class="bi bi-people"></i>No staff found.</td></tr><% } %>
         </tbody>
       </table>
     </div>
@@ -67,10 +66,9 @@
           <div class="d-flex flex-wrap gap-2 mt-2" style="font-size:.88rem;">
             <span><strong><%= s.freshAssigned %></strong> Fresh</span>
             <span><strong><%= s.freshActedOn %></strong> Acted</span>
-            <span><strong><%= s.interested %></strong> Int.</span>
-            <span><strong><%= s.hotClients %></strong> HOT</span>
-            <span><strong><%= s.visitDone %></strong> V.Done</span>
-            <span><strong><%= s.bookings %></strong> Booked</span>
+            <% if (typeof statuses !== 'undefined' && statuses) { statuses.forEach(st => { %>
+              <span><strong><%= (s.statusCounts && s.statusCounts[st.name]) || 0 %></strong> <%= st.name.length > 8 ? st.name.substring(0,6)+'..' : st.name %></span>
+            <% }); } %>
           </div>
         </div>
       <% }); %>
@@ -86,25 +84,32 @@
   <div class="card-header">Detail: <%= selectedStaff.name %></div>
   <div class="card-body">
     <div class="row g-2 g-md-3">
-      <% const metricsList = [
-        { key:'freshAssigned', label:'Fresh Assigned' },
-        { key:'freshActedOn', label:'Acted On' },
-        { key:'oldFollowups', label:'Follow-ups' },
-        { key:'interested', label:'Interested' },
-        { key:'notInterested', label:'Not Interested' },
-        { key:'hotClients', label:'HOT Clients' },
-        { key:'visitPlanned', label:'Visits Planned' },
-        { key:'visitDone', label:'Visits Done' },
-        { key:'bookings', label:'Bookings' },
-      ]; %>
-      <% metricsList.forEach(m => { %>
-        <div class="col-4 col-md-3">
-          <div class="stat-card" style="flex-direction:column;text-align:center;gap:.25rem;padding:.75rem;">
-            <div class="stat-value" style="font-size:1.3rem;"><%= selectedStaffMetrics[m.key] || 0 %></div>
-            <div class="stat-label"><%= m.label %></div>
-          </div>
+      <div class="col-4 col-md-3">
+        <div class="stat-card" style="flex-direction:column;text-align:center;gap:.25rem;padding:.75rem;">
+          <div class="stat-value" style="font-size:1.3rem;"><%= selectedStaffMetrics.freshAssigned || 0 %></div>
+          <div class="stat-label">Fresh Assigned</div>
         </div>
-      <% }); %>
+      </div>
+      <div class="col-4 col-md-3">
+        <div class="stat-card" style="flex-direction:column;text-align:center;gap:.25rem;padding:.75rem;">
+          <div class="stat-value" style="font-size:1.3rem;"><%= selectedStaffMetrics.freshActedOn || 0 %></div>
+          <div class="stat-label">Acted On</div>
+        </div>
+      </div>
+      <div class="col-4 col-md-3">
+        <div class="stat-card" style="flex-direction:column;text-align:center;gap:.25rem;padding:.75rem;">
+          <div class="stat-value" style="font-size:1.3rem;"><%= selectedStaffMetrics.oldFollowups || 0 %></div>
+          <div class="stat-label">Follow-ups</div>
+        </div>
+      </div>
+      <% if (typeof statuses !== 'undefined' && statuses) { statuses.forEach(s => { %>
+      <div class="col-4 col-md-3">
+        <div class="stat-card" style="flex-direction:column;text-align:center;gap:.25rem;padding:.75rem;">
+          <div class="stat-value" style="font-size:1.3rem;"><%= (selectedStaffMetrics.statusCounts && selectedStaffMetrics.statusCounts[s.name]) || 0 %></div>
+          <div class="stat-label"><%= s.name %></div>
+        </div>
+      </div>
+      <% }); } %>
     </div>
   </div>
 </div>

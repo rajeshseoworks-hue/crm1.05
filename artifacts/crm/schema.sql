@@ -40,7 +40,28 @@ CREATE TABLE IF NOT EXISTS projects (
 CREATE TABLE IF NOT EXISTS lead_sources (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(100) NOT NULL UNIQUE,
+  status ENUM('active','inactive') NOT NULL DEFAULT 'active',
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- Lead Statuses
+CREATE TABLE IF NOT EXISTS lead_statuses (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(50) NOT NULL UNIQUE,
+  color VARCHAR(20) DEFAULT 'secondary',
+  sort_order TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  status ENUM('active','inactive') NOT NULL DEFAULT 'active',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- User-Project assignments (many-to-many)
+CREATE TABLE IF NOT EXISTS user_projects (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  project_id INT UNSIGNED NOT NULL,
+  UNIQUE KEY uq_user_project (user_id, project_id),
+  CONSTRAINT fk_up_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_up_project FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- Leads
@@ -52,7 +73,7 @@ CREATE TABLE IF NOT EXISTS leads (
   project_id INT UNSIGNED NOT NULL,
   source VARCHAR(100),
   assigned_to INT UNSIGNED NULL,
-  status ENUM('New Lead','Contacted','Interested','Not Interested','HOT Client','Visit Planned','Visit Done','Booked') NOT NULL DEFAULT 'New Lead',
+  status VARCHAR(50) NOT NULL DEFAULT 'New Lead',
   next_followup_date DATE NULL,
   next_followup_time TIME NULL,
   last_remark TEXT,

@@ -36,11 +36,7 @@
             <div class="col-12 col-sm-6">
               <label class="form-label">Status</label>
               <select name="status" class="form-select">
-                <option value="New Lead" selected>New Lead</option>
-                <option value="Contacted">Contacted</option>
-                <option value="Interested">Interested</option>
-                <option value="HOT Client">HOT Client</option>
-                <option value="Visit Planned">Visit Planned</option>
+                <% if (typeof statuses !== 'undefined' && statuses) { statuses.forEach(s => { %><option value="<%= s.name %>" <%= s.name === 'New Lead' ? 'selected' : '' %>><%= s.name %></option><% }); } %>
               </select>
             </div>
             <div class="col-12 col-sm-6">

@@ -14,6 +14,8 @@ const usersRoutes = require('./routes/users');
 const reportsRoutes = require('./routes/reports');
 const customFieldsRoutes = require('./routes/customFields');
 const profileRoutes = require('./routes/profile');
+const statusesRoutes = require('./routes/statuses');
+const sourcesRoutes = require('./routes/sources');
 
 const app = express();
 
@@ -118,6 +120,8 @@ app.use('/projects', projectsRoutes);
 app.use('/users', usersRoutes);
 app.use('/reports', reportsRoutes);
 app.use('/custom-fields', customFieldsRoutes);
+app.use('/statuses', statusesRoutes);
+app.use('/sources', sourcesRoutes);
 app.use('/profile', profileRoutes);
 
 app.use((req, res) => {

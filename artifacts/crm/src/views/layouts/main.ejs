@@ -73,6 +73,7 @@
     .badge-status-visit-planned { background: #e0e7ff; color: #4338ca; }
     .badge-status-visit-done { background: #ccfbf1; color: #0f766e; }
     .badge-status-booked { background: #065f46; color: #fff; }
+    .badge-status-secondary { background: #f1f5f9; color: #475569; }
 
     .overdue { background: #fef9c3; }
 
@@ -192,6 +193,9 @@
       <% if (user && user.role === 'admin') { %>
       <a href="/projects" class="nav-link <%= (title && title.includes('Project')) ? 'active' : '' %>"><i class="bi bi-buildings"></i> Projects</a>
       <a href="/custom-fields" class="nav-link <%= (title && title.includes('Custom')) ? 'active' : '' %>"><i class="bi bi-sliders2"></i> Custom Fields</a>
+      <div class="nav-section">Settings</div>
+      <a href="/statuses" class="nav-link <%= (title && title.includes('Status')) ? 'active' : '' %>"><i class="bi bi-tags-fill"></i> Lead Statuses</a>
+      <a href="/sources" class="nav-link <%= (title && title.includes('Source')) ? 'active' : '' %>"><i class="bi bi-broadcast"></i> Lead Sources</a>
       <% } %>
       <div class="nav-section">Reports</div>
       <% if (user && user.role === 'staff') { %>

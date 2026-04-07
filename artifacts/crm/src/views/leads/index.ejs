@@ -1,10 +1,8 @@
 <%
-const statusClasses = {
-  'New Lead': 'badge-status-new', 'Contacted': 'badge-status-contacted',
-  'Interested': 'badge-status-interested', 'Not Interested': 'badge-status-not-interested',
-  'HOT Client': 'badge-status-hot', 'Visit Planned': 'badge-status-visit-planned',
-  'Visit Done': 'badge-status-visit-done', 'Booked': 'badge-status-booked'
-};
+const statusColorMap = {};
+if (typeof statuses !== 'undefined' && statuses) {
+  statuses.forEach(s => { statusColorMap[s.name] = s.color; });
+}
 const todayStr = new Date().toISOString().split('T')[0];
 %>
 <div class="d-flex align-items-center justify-content-between mb-3">
@@ -32,10 +30,10 @@ const todayStr = new Date().toISOString().split('T')[0];
         <label class="form-label mb-1">Status</label>
         <select name="status" class="form-select form-select-sm">
           <option value="">All Status</option>
-          <% statuses.forEach(s => { %><option value="<%= s %>" <%= filters.status === s ? 'selected' : '' %>><%= s %></option><% }); %>
+          <% if (typeof statuses !== 'undefined' && statuses) { statuses.forEach(s => { %><option value="<%= s.name %>" <%= filters.status === s.name ? 'selected' : '' %>><%= s.name %></option><% }); } %>
         </select>
       </div>
-      <% if (user.role === 'admin') { %>
+      <% if (projects && projects.length > 1) { %>
       <div class="col-6 col-md-3 col-lg-2">
         <label class="form-label mb-1">Project</label>
         <select name="project_id" class="form-select form-select-sm">
@@ -43,6 +41,8 @@ const todayStr = new Date().toISOString().split('T')[0];
           <% projects.forEach(p => { %><option value="<%= p.id %>" <%= filters.project_id == p.id ? 'selected' : '' %>><%= p.name %></option><% }); %>
         </select>
       </div>
+      <% } %>
+      <% if (user.role === 'admin') { %>
       <div class="col-6 col-md-3 col-lg-2">
         <label class="form-label mb-1">Manager</label>
         <select name="manager_id" class="form-select form-select-sm">
@@ -123,7 +123,7 @@ const todayStr = new Date().toISOString().split('T')[0];
                 <td><small><%= lead.project_name %></small></td>
                 <td><small><%= lead.source || '-' %></small></td>
                 <td><small><%= lead.assigned_name || '-' %></small></td>
-                <td><span class="badge <%= statusClasses[lead.status] || 'bg-secondary' %>"><%= lead.status %></span></td>
+                <td><span class="badge badge-status-<%= statusColorMap[lead.status] || 'secondary' %>"><%= lead.status %></span></td>
                 <td><small class="<%= isOverdue ? 'text-danger fw-semibold' : '' %>">
                   <% if (lead.next_followup_date) { %><%= String(lead.next_followup_date).slice(0,10) %><% if (isOverdue) { %> <i class="bi bi-exclamation-triangle-fill"></i><% } %><% } else { %><span style="color:#94a3b8;">-</span><% } %>
                 </small></td>
@@ -169,7 +169,7 @@ const todayStr = new Date().toISOString().split('T')[0];
                 <div class="lead-meta"><%= lead.project_name %> &middot; <%= lead.source || 'No source' %></div>
                 <div class="lead-meta"><%= lead.assigned_name || 'Unassigned' %></div>
               </div>
-              <span class="badge <%= statusClasses[lead.status] || 'bg-secondary' %>" style="font-size:.8rem;"><%= lead.status %></span>
+              <span class="badge badge-status-<%= statusColorMap[lead.status] || 'secondary' %>" style="font-size:.8rem;"><%= lead.status %></span>
             </div>
             <% if (lead.last_remark) { %>
               <div style="font-size:.82rem; color:#94a3b8; margin-bottom:.4rem;" class="text-truncate"><%= lead.last_remark %></div>

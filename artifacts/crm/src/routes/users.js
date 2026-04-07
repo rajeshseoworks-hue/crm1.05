@@ -28,17 +28,27 @@ router.get('/', requireManagerOrAdmin, async (req, res) => {
       ORDER BY u.role, u.name
     `, [user.id, user.id]);
   }
+
+  for (const u of users) {
+    const ups = await query('SELECT p.name FROM user_projects up JOIN projects p ON p.id = up.project_id WHERE up.user_id = ? ORDER BY p.name', [u.id]);
+    u.project_names = ups.map(r => r.name);
+  }
+
   res.render('users/index', { title: 'Users', users });
 });
 
 router.get('/new', requireAdmin, async (req, res) => {
   const projects = await query("SELECT id, name FROM projects WHERE status = 'active' ORDER BY name");
   const managers = await query("SELECT id, name FROM users WHERE role = 'manager' AND status = 'active' ORDER BY name");
-  res.render('users/form', { title: 'New User', editUser: null, projects, managers });
+  res.render('users/form', { title: 'New User', editUser: null, projects, managers, userProjectIds: [] });
 });
 
 router.post('/', requireAdmin, async (req, res) => {
   const { name, email, phone, password, role, project_id, manager_id, status } = req.body;
+  let projectIds = req.body.project_ids || [];
+  if (!Array.isArray(projectIds)) projectIds = [projectIds];
+  projectIds = projectIds.filter(Boolean).map(Number);
+
   if (!name || !email || !password || !role) {
     req.flash('error', 'Name, email, password, and role are required.');
     return res.redirect('/users/new');
@@ -50,10 +60,17 @@ router.post('/', requireAdmin, async (req, res) => {
       return res.redirect('/users/new');
     }
     const hash = await bcrypt.hash(password, 10);
-    await execute(
+    const primaryProject = projectIds.length ? projectIds[0] : (project_id || null);
+    const [result] = await execute(
       'INSERT INTO users (name, email, phone, password_hash, role, project_id, manager_id, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [name.trim(), email.trim().toLowerCase(), phone || null, hash, role, project_id || null, manager_id || null, status || 'active']
+      [name.trim(), email.trim().toLowerCase(), phone || null, hash, role, primaryProject, manager_id || null, status || 'active']
     );
+    const userId = result.insertId;
+
+    for (const pid of projectIds) {
+      await execute('INSERT IGNORE INTO user_projects (user_id, project_id) VALUES (?,?)', [userId, pid]);
+    }
+
     req.flash('success', 'User created successfully.');
     res.redirect('/users');
   } catch (err) {
@@ -68,12 +85,18 @@ router.get('/:id/edit', requireAdmin, async (req, res) => {
   if (!editUser) { req.flash('error', 'User not found.'); return res.redirect('/users'); }
   const projects = await query("SELECT id, name FROM projects WHERE status = 'active' ORDER BY name");
   const managers = await query("SELECT id, name FROM users WHERE role = 'manager' AND status = 'active' ORDER BY name");
-  res.render('users/form', { title: 'Edit User', editUser, projects, managers });
+  const ups = await query('SELECT project_id FROM user_projects WHERE user_id = ?', [editUser.id]);
+  const userProjectIds = ups.map(r => r.project_id);
+  res.render('users/form', { title: 'Edit User', editUser, projects, managers, userProjectIds });
 });
 
 router.post('/:id', requireAdmin, async (req, res) => {
   const { name, email, phone, password, role, project_id, manager_id, status } = req.body;
+  let projectIds = req.body.project_ids || [];
+  if (!Array.isArray(projectIds)) projectIds = [projectIds];
+  projectIds = projectIds.filter(Boolean).map(Number);
   const id = req.params.id;
+
   if (!name || !email || !role) {
     req.flash('error', 'Name, email, and role are required.');
     return res.redirect(`/users/${id}/edit`);
@@ -83,18 +106,25 @@ router.post('/:id', requireAdmin, async (req, res) => {
     if (existing) {
       req.flash('error', 'Email already in use.'); return res.redirect(`/users/${id}/edit`);
     }
+    const primaryProject = projectIds.length ? projectIds[0] : (project_id || null);
     if (password && password.trim() !== '') {
       const hash = await bcrypt.hash(password, 10);
       await execute(
         'UPDATE users SET name=?, email=?, phone=?, password_hash=?, role=?, project_id=?, manager_id=?, status=? WHERE id=?',
-        [name.trim(), email.trim().toLowerCase(), phone || null, hash, role, project_id || null, manager_id || null, status || 'active', id]
+        [name.trim(), email.trim().toLowerCase(), phone || null, hash, role, primaryProject, manager_id || null, status || 'active', id]
       );
     } else {
       await execute(
         'UPDATE users SET name=?, email=?, phone=?, role=?, project_id=?, manager_id=?, status=? WHERE id=?',
-        [name.trim(), email.trim().toLowerCase(), phone || null, role, project_id || null, manager_id || null, status || 'active', id]
+        [name.trim(), email.trim().toLowerCase(), phone || null, role, primaryProject, manager_id || null, status || 'active', id]
       );
     }
+
+    await execute('DELETE FROM user_projects WHERE user_id = ?', [id]);
+    for (const pid of projectIds) {
+      await execute('INSERT INTO user_projects (user_id, project_id) VALUES (?,?)', [id, pid]);
+    }
+
     req.flash('success', 'User updated successfully.');
     res.redirect('/users');
   } catch (err) {

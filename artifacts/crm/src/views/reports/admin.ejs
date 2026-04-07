@@ -50,24 +50,32 @@
   <div class="card-header">Staff Performance: <%= selectedStaff.name %> (<%= dateFrom %> to <%= dateTo %>)</div>
   <div class="card-body">
     <div class="row g-2 g-md-3">
-      <% [
-        { key:'freshAssigned', label:'Fresh Assigned' },
-        { key:'freshActedOn', label:'Acted On' },
-        { key:'oldFollowups', label:'Follow-ups' },
-        { key:'interested', label:'Interested' },
-        { key:'notInterested', label:'Not Interested' },
-        { key:'hotClients', label:'HOT Clients' },
-        { key:'visitPlanned', label:'Visits Planned' },
-        { key:'visitDone', label:'Visits Done' },
-        { key:'bookings', label:'Bookings' },
-      ].forEach(m => { %>
-        <div class="col-4 col-md-3">
-          <div class="stat-card" style="flex-direction:column;text-align:center;gap:.25rem;padding:.75rem;">
-            <div class="stat-value" style="font-size:1.3rem;"><%= selectedStaffMetrics[m.key] || 0 %></div>
-            <div class="stat-label"><%= m.label %></div>
-          </div>
+      <div class="col-4 col-md-3">
+        <div class="stat-card" style="flex-direction:column;text-align:center;gap:.25rem;padding:.75rem;">
+          <div class="stat-value" style="font-size:1.3rem;"><%= selectedStaffMetrics.freshAssigned || 0 %></div>
+          <div class="stat-label">Fresh Assigned</div>
         </div>
-      <% }); %>
+      </div>
+      <div class="col-4 col-md-3">
+        <div class="stat-card" style="flex-direction:column;text-align:center;gap:.25rem;padding:.75rem;">
+          <div class="stat-value" style="font-size:1.3rem;"><%= selectedStaffMetrics.freshActedOn || 0 %></div>
+          <div class="stat-label">Acted On</div>
+        </div>
+      </div>
+      <div class="col-4 col-md-3">
+        <div class="stat-card" style="flex-direction:column;text-align:center;gap:.25rem;padding:.75rem;">
+          <div class="stat-value" style="font-size:1.3rem;"><%= selectedStaffMetrics.oldFollowups || 0 %></div>
+          <div class="stat-label">Follow-ups</div>
+        </div>
+      </div>
+      <% if (typeof statuses !== 'undefined' && statuses) { statuses.forEach(s => { %>
+      <div class="col-4 col-md-3">
+        <div class="stat-card" style="flex-direction:column;text-align:center;gap:.25rem;padding:.75rem;">
+          <div class="stat-value" style="font-size:1.3rem;"><%= (selectedStaffMetrics.statusCounts && selectedStaffMetrics.statusCounts[s.name]) || 0 %></div>
+          <div class="stat-label"><%= s.name %></div>
+        </div>
+      </div>
+      <% }); } %>
     </div>
   </div>
 </div>
@@ -80,15 +88,18 @@
     <div class="table-responsive">
       <table class="table table-hover mb-0">
         <thead>
-          <tr><th>Project</th><th>New Leads</th><th>HOT Clients</th><th>Bookings</th><th>Total</th></tr>
+          <tr>
+            <th>Project</th><th>New Leads</th>
+            <% if (typeof statuses !== 'undefined' && statuses) { statuses.forEach(s => { %><th title="<%= s.name %>"><%= s.name.length > 10 ? s.name.substring(0,8)+'..' : s.name %></th><% }); } %>
+            <th>Total</th>
+          </tr>
         </thead>
         <tbody>
           <% projectStats.forEach(p => { %>
             <tr>
               <td class="fw-semibold"><%= p.name %></td>
               <td><%= p.new_leads %></td>
-              <td><%= p.hot_clients %></td>
-              <td><%= p.bookings %></td>
+              <% if (typeof statuses !== 'undefined' && statuses) { statuses.forEach(s => { %><td><%= (p.statusCounts && p.statusCounts[s.name]) || 0 %></td><% }); } %>
               <td><%= p.total_leads %></td>
             </tr>
           <% }); %>
@@ -104,8 +115,9 @@
           <div class="lead-name mb-1"><%= p.name %></div>
           <div class="d-flex flex-wrap gap-2" style="font-size:.88rem;">
             <span><strong><%= p.new_leads %></strong> New</span>
-            <span><strong><%= p.hot_clients %></strong> HOT</span>
-            <span><strong><%= p.bookings %></strong> Booked</span>
+            <% if (typeof statuses !== 'undefined' && statuses) { statuses.forEach(s => { %>
+              <span><strong><%= (p.statusCounts && p.statusCounts[s.name]) || 0 %></strong> <%= s.name.length > 8 ? s.name.substring(0,6)+'..' : s.name %></span>
+            <% }); } %>
             <span><strong><%= p.total_leads %></strong> Total</span>
           </div>
         </div>

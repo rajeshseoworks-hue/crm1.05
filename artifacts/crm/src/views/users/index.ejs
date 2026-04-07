@@ -8,7 +8,7 @@
     <div class="table-responsive">
       <table class="table table-hover mb-0">
         <thead>
-          <tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Project</th><th>Leads</th><th>Status</th><th>Actions</th></tr>
+          <tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Projects</th><th>Leads</th><th>Status</th><th>Actions</th></tr>
         </thead>
         <tbody>
           <% users.forEach(u => { %>
@@ -17,7 +17,7 @@
               <td><%= u.email %></td>
               <td><%= u.phone || '-' %></td>
               <td><span class="badge <%= u.role==='admin'?'bg-danger':u.role==='manager'?'bg-warning text-dark':'bg-info text-dark' %>" style="font-size:.7rem;"><%= u.role %></span></td>
-              <td><small><%= u.project_name || '-' %></small></td>
+              <td><small><%= u.project_names && u.project_names.length ? u.project_names.join(', ') : (u.project_name || '-') %></small></td>
               <td><span class="badge bg-light text-dark"><%= u.lead_count || 0 %></span></td>
               <td><span class="badge <%= u.status === 'active' ? 'bg-success' : 'bg-secondary' %>" style="font-size:.65rem;"><%= u.status %></span></td>
               <td class="table-actions">
@@ -45,7 +45,7 @@
             <div>
               <div class="lead-name"><%= u.name %></div>
               <div class="lead-meta"><%= u.email %></div>
-              <div class="lead-meta"><%= u.phone || 'No phone' %> &middot; <%= u.project_name || 'No project' %></div>
+              <div class="lead-meta"><%= u.phone || 'No phone' %> &middot; <%= u.project_names && u.project_names.length ? u.project_names.join(', ') : (u.project_name || 'No project') %></div>
             </div>
             <div class="d-flex flex-column align-items-end gap-1">
               <span class="badge <%= u.role==='admin'?'bg-danger':u.role==='manager'?'bg-warning text-dark':'bg-info text-dark' %>" style="font-size:.8rem;"><%= u.role %></span>

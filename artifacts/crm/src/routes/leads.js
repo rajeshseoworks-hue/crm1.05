@@ -18,26 +18,28 @@ const upload = multer({
   }
 });
 
-// Build the WHERE clause that scopes a user's access to leads
 function buildLeadScope(user) {
   if (user.role === 'admin') return { where: '1=1', params: [] };
-  if (user.role === 'manager') return { where: 'l.project_id = ?', params: [user.project_id] };
+  if (user.role === 'manager') {
+    const pids = user.project_ids && user.project_ids.length ? user.project_ids : (user.project_id ? [user.project_id] : []);
+    if (!pids.length) return { where: '1=0', params: [] };
+    const placeholders = pids.map(() => '?').join(',');
+    return { where: `l.project_id IN (${placeholders})`, params: [...pids] };
+  }
   return { where: 'l.assigned_to = ?', params: [user.id] };
 }
 
-// Verify user has permission to access a lead.
-// Throws / returns null if unauthorized.
 async function authorizedLead(leadId, user) {
-  const lead = await queryOne(`
-    SELECT l.* FROM leads l WHERE l.id = ?
-  `, [leadId]);
+  const lead = await queryOne('SELECT l.* FROM leads l WHERE l.id = ?', [leadId]);
   if (!lead) return null;
   if (user.role === 'staff' && lead.assigned_to !== user.id) return false;
-  if (user.role === 'manager' && lead.project_id !== user.project_id) return false;
+  if (user.role === 'manager') {
+    const pids = user.project_ids && user.project_ids.length ? user.project_ids : (user.project_id ? [user.project_id] : []);
+    if (!pids.includes(lead.project_id)) return false;
+  }
   return lead;
 }
 
-// Validate that an assigned_to user ID belongs to the manager's team (or is null)
 async function validateAssignment(managerId, staffId) {
   if (!staffId) return true;
   const staff = await queryOne(
@@ -47,7 +49,19 @@ async function validateAssignment(managerId, staffId) {
   return !!staff;
 }
 
-// AJAX endpoint to get custom fields for a project
+async function getActiveStatuses() {
+  return query("SELECT name, color FROM lead_statuses WHERE status = 'active' ORDER BY sort_order, id");
+}
+
+async function getActiveSources() {
+  return query("SELECT name FROM lead_sources WHERE status = 'active' ORDER BY name");
+}
+
+function getUserProjects(user) {
+  const pids = user.project_ids && user.project_ids.length ? user.project_ids : (user.project_id ? [user.project_id] : []);
+  return pids;
+}
+
 router.get('/custom-fields/:projectId', requireAuth, async (req, res) => {
   try {
     const fields = await query(
@@ -68,10 +82,10 @@ router.get('/', requireAuth, async (req, res) => {
   const params = [...scope.params];
 
   if (status) { conditions.push('l.status = ?'); params.push(status); }
-  if (project_id && user.role === 'admin') { conditions.push('l.project_id = ?'); params.push(project_id); }
+  if (project_id) { conditions.push('l.project_id = ?'); params.push(project_id); }
   if (assigned_to && user.role !== 'staff') { conditions.push('l.assigned_to = ?'); params.push(assigned_to); }
   if (manager_id && user.role === 'admin') {
-    conditions.push('l.project_id IN (SELECT id FROM projects WHERE manager_id = ?)');
+    conditions.push('l.project_id IN (SELECT project_id FROM user_projects WHERE user_id = ?)');
     params.push(manager_id);
   }
   if (source) { conditions.push('l.source = ?'); params.push(source); }
@@ -111,7 +125,19 @@ router.get('/', requireAuth, async (req, res) => {
       LIMIT ? OFFSET ?
     `, [...params, limit, offset]);
 
-    const projects = user.role === 'admin' ? await query("SELECT id, name FROM projects ORDER BY name") : [];
+    let projects;
+    if (user.role === 'admin') {
+      projects = await query("SELECT id, name FROM projects ORDER BY name");
+    } else {
+      const pids = getUserProjects(user);
+      if (pids.length) {
+        const ph = pids.map(() => '?').join(',');
+        projects = await query(`SELECT id, name FROM projects WHERE id IN (${ph}) ORDER BY name`, pids);
+      } else {
+        projects = [];
+      }
+    }
+
     const staffList = user.role !== 'staff' ? await query(
       user.role === 'admin'
         ? "SELECT id, name FROM users WHERE role = 'staff' AND status = 'active' ORDER BY name"
@@ -119,8 +145,8 @@ router.get('/', requireAuth, async (req, res) => {
       user.role === 'manager' ? [user.id] : []
     ) : [];
     const managers = user.role === 'admin' ? await query("SELECT id, name FROM users WHERE role = 'manager' AND status = 'active' ORDER BY name") : [];
-    const sources = await query("SELECT name FROM lead_sources ORDER BY name");
-    const statuses = ['New Lead', 'Contacted', 'Interested', 'Not Interested', 'HOT Client', 'Visit Planned', 'Visit Done', 'Booked'];
+    const sources = await getActiveSources();
+    const statuses = await getActiveStatuses();
 
     res.render('leads/index', {
       title: 'Leads',
@@ -140,8 +166,6 @@ router.get('/', requireAuth, async (req, res) => {
   }
 });
 
-// ── Import Leads (admin/manager only) ──
-
 router.get('/import', requireAuth, async (req, res) => {
   const user = req.session.user;
   if (user.role === 'staff') {
@@ -149,9 +173,18 @@ router.get('/import', requireAuth, async (req, res) => {
     return res.redirect('/leads');
   }
 
-  const projects = user.role === 'admin'
-    ? await query("SELECT id, name FROM projects WHERE status='active' ORDER BY name")
-    : await query("SELECT id, name FROM projects WHERE id = ? AND status='active'", [user.project_id]);
+  let projects;
+  if (user.role === 'admin') {
+    projects = await query("SELECT id, name FROM projects WHERE status='active' ORDER BY name");
+  } else {
+    const pids = getUserProjects(user);
+    if (pids.length) {
+      const ph = pids.map(() => '?').join(',');
+      projects = await query(`SELECT id, name FROM projects WHERE id IN (${ph}) AND status='active' ORDER BY name`, pids);
+    } else {
+      projects = [];
+    }
+  }
 
   const staffList = user.role === 'admin'
     ? await query("SELECT id, name FROM users WHERE role='staff' AND status='active' ORDER BY name")
@@ -161,9 +194,10 @@ router.get('/import', requireAuth, async (req, res) => {
     ? await query("SELECT id, name FROM users WHERE role='manager' AND status='active' ORDER BY name")
     : [];
 
-  const sources = await query("SELECT name FROM lead_sources ORDER BY name");
+  const sources = await getActiveSources();
+  const statuses = await getActiveStatuses();
 
-  res.render('leads/import', { title: 'Import Leads', projects, staffList, managers, sources });
+  res.render('leads/import', { title: 'Import Leads', projects, staffList, managers, sources, statuses });
 });
 
 router.get('/import/sample', requireAuth, (req, res) => {
@@ -211,7 +245,12 @@ router.post('/import', requireAuth, (req, res, next) => {
   }
 
   if (user.role === 'manager') {
-    project_id = user.project_id;
+    const pids = getUserProjects(user);
+    if (!pids.includes(parseInt(project_id))) {
+      req.flash('error', 'You do not have access to this project.');
+      if (req.file) fs.unlink(req.file.path, () => {});
+      return res.redirect('/leads/import');
+    }
   }
 
   let actualAssignedTo = null;
@@ -332,9 +371,18 @@ router.post('/import', requireAuth, (req, res, next) => {
 
 router.get('/new', requireAuth, async (req, res) => {
   const user = req.session.user;
-  const projects = user.role === 'admin'
-    ? await query("SELECT id, name FROM projects WHERE status='active' ORDER BY name")
-    : await query("SELECT id, name FROM projects WHERE id = ? AND status='active'", [user.project_id]);
+  let projects;
+  if (user.role === 'admin') {
+    projects = await query("SELECT id, name FROM projects WHERE status='active' ORDER BY name");
+  } else {
+    const pids = getUserProjects(user);
+    if (pids.length) {
+      const ph = pids.map(() => '?').join(',');
+      projects = await query(`SELECT id, name FROM projects WHERE id IN (${ph}) AND status='active' ORDER BY name`, pids);
+    } else {
+      projects = [];
+    }
+  }
   const staffList = user.role !== 'staff'
     ? await query(
         user.role === 'admin'
@@ -343,8 +391,9 @@ router.get('/new', requireAuth, async (req, res) => {
         user.role === 'manager' ? [user.id] : []
       )
     : [];
-  const sources = await query("SELECT name FROM lead_sources ORDER BY name");
-  res.render('leads/form', { title: 'New Lead', lead: null, customFields: [], customValues: {}, projects, staffList, sources });
+  const sources = await getActiveSources();
+  const statuses = await getActiveStatuses();
+  res.render('leads/form', { title: 'New Lead', lead: null, customFields: [], customValues: {}, projects, staffList, sources, statuses });
 });
 
 router.post('/', requireAuth, async (req, res) => {
@@ -357,16 +406,20 @@ router.post('/', requireAuth, async (req, res) => {
     return res.redirect('/leads/new');
   }
 
-  // Scope: manager can only create leads in their own project
   if (user.role === 'manager') {
-    project_id = user.project_id;
+    const pids = getUserProjects(user);
+    if (!pids.includes(parseInt(project_id))) {
+      req.flash('error', 'You do not have access to this project.');
+      return res.redirect('/leads/new');
+    }
   }
-  // Staff always assign to themselves
   if (user.role === 'staff') {
     assigned_to = user.id;
-    project_id = user.project_id;
+    const pids = getUserProjects(user);
+    if (pids.length && !pids.includes(parseInt(project_id))) {
+      project_id = pids[0];
+    }
   }
-  // Manager: assigned_to must be their own staff or null
   if (user.role === 'manager' && assigned_to) {
     if (!(await validateAssignment(user.id, assigned_to))) {
       req.flash('error', 'Cannot assign lead to staff outside your team.');
@@ -432,7 +485,9 @@ router.get('/:id', requireAuth, async (req, res) => {
       user.role === 'manager' ? [user.id] : []
     ) : [];
 
-    res.render('leads/detail', { title: `Lead: ${fullLead.full_name}`, lead: fullLead, customFields, cfMap, visit, timeline, staffList });
+    const statuses = await getActiveStatuses();
+
+    res.render('leads/detail', { title: `Lead: ${fullLead.full_name}`, lead: fullLead, customFields, cfMap, visit, timeline, staffList, statuses });
   } catch (err) {
     console.error('Lead detail error:', err);
     req.flash('error', 'Failed to load lead.');
@@ -446,22 +501,33 @@ router.get('/:id/edit', requireAuth, async (req, res) => {
     const lead = await authorizedLead(req.params.id, user);
     if (!lead) { req.flash('error', lead === null ? 'Lead not found.' : 'Access denied.'); return res.redirect('/leads'); }
 
-    const projects = user.role === 'admin'
-      ? await query("SELECT id, name FROM projects WHERE status='active' ORDER BY name")
-      : await query("SELECT id, name FROM projects WHERE id = ?", [lead.project_id]);
+    let projects;
+    if (user.role === 'admin') {
+      projects = await query("SELECT id, name FROM projects WHERE status='active' ORDER BY name");
+    } else {
+      const pids = getUserProjects(user);
+      if (pids.length) {
+        const ph = pids.map(() => '?').join(',');
+        projects = await query(`SELECT id, name FROM projects WHERE id IN (${ph}) ORDER BY name`, pids);
+      } else {
+        projects = await query("SELECT id, name FROM projects WHERE id = ?", [lead.project_id]);
+      }
+    }
+
     const staffList = user.role !== 'staff' ? await query(
       user.role === 'admin'
         ? "SELECT id, name FROM users WHERE role='staff' AND status='active' ORDER BY name"
         : "SELECT id, name FROM users WHERE role='staff' AND manager_id=? AND status='active' ORDER BY name",
       user.role === 'manager' ? [user.id] : []
     ) : [];
-    const sources = await query("SELECT name FROM lead_sources ORDER BY name");
+    const sources = await getActiveSources();
+    const statuses = await getActiveStatuses();
     const customFields = await query("SELECT * FROM lead_custom_fields WHERE project_id = ? AND status = 'active' ORDER BY sort_order, id", [lead.project_id]);
     const cfValues = await query('SELECT field_id, value FROM lead_custom_field_values WHERE lead_id = ?', [lead.id]);
     const customValues = {};
     for (const v of cfValues) customValues[v.field_id] = v.value;
 
-    res.render('leads/form', { title: 'Edit Lead', lead, customFields, customValues, projects, staffList, sources });
+    res.render('leads/form', { title: 'Edit Lead', lead, customFields, customValues, projects, staffList, sources, statuses });
   } catch (err) {
     console.error('Lead edit error:', err);
     req.flash('error', 'Failed to load lead.');
@@ -479,10 +545,8 @@ router.post('/:id', requireAuth, async (req, res) => {
     const { full_name, mobile, alternate_mobile, source, status, next_followup_date, next_followup_time, last_remark, city, budget } = req.body;
     let { project_id, assigned_to } = req.body;
 
-    // Scope: project_id is immutable for manager/staff (they can't move leads cross-project)
     if (user.role === 'manager') {
-      project_id = lead.project_id; // managers cannot move leads to another project
-      // validate assigned_to belongs to manager's team
+      project_id = lead.project_id;
       if (assigned_to && !(await validateAssignment(user.id, assigned_to))) {
         req.flash('error', 'Cannot assign lead to staff outside your team.');
         return res.redirect(`/leads/${leadId}/edit`);
@@ -621,7 +685,6 @@ router.post('/:id/assign', requireAuth, async (req, res) => {
     const lead = await authorizedLead(leadId, user);
     if (!lead) { req.flash('error', lead === null ? 'Lead not found.' : 'Access denied.'); return res.redirect('/leads'); }
 
-    // Manager can only assign to their own team
     if (user.role === 'manager' && assigned_to) {
       if (!(await validateAssignment(user.id, assigned_to))) {
         req.flash('error', 'Can only assign to staff in your team.'); return res.redirect(`/leads/${leadId}`);

@@ -1,6 +1,3 @@
-<%
-const statuses = ['New Lead','Contacted','Interested','Not Interested','HOT Client','Visit Planned','Visit Done','Booked'];
-%>
 <div class="mb-3">
   <a href="/leads<%= lead ? '/' + lead.id : '' %>" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back</a>
 </div>
@@ -50,7 +47,7 @@ const statuses = ['New Lead','Contacted','Interested','Not Interested','HOT Clie
             <div class="col-12 col-md-6">
               <label class="form-label">Status</label>
               <select name="status" class="form-select">
-                <% statuses.forEach(s => { %><option value="<%= s %>" <%= lead && lead.status === s ? 'selected' : (s === 'New Lead' && !lead ? 'selected' : '') %>><%= s %></option><% }); %>
+                <% if (typeof statuses !== 'undefined' && statuses) { statuses.forEach(s => { %><option value="<%= s.name %>" <%= lead && lead.status === s.name ? 'selected' : (s.name === 'New Lead' && !lead ? 'selected' : '') %>><%= s.name %></option><% }); } %>
               </select>
             </div>
             <div class="col-12 col-md-6">

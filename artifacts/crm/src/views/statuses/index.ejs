@@ -1,0 +1,33 @@
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div></div>
+  <a href="/statuses/new" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Add Status</a>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead>
+        <tr><th>Sort</th><th>Name</th><th>Color Key</th><th>Preview</th><th>Status</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        <% statuses.forEach(s => { %>
+          <tr>
+            <td><%= s.sort_order %></td>
+            <td class="fw-semibold"><%= s.name %></td>
+            <td><code><%= s.color %></code></td>
+            <td><span class="badge badge-status-<%= s.color %>"><%= s.name %></span></td>
+            <td><span class="badge <%= s.status === 'active' ? 'bg-success' : 'bg-secondary' %>" style="font-size:.65rem;"><%= s.status %></span></td>
+            <td class="table-actions">
+              <a href="/statuses/<%= s.id %>/edit" class="btn btn-sm btn-outline-primary" style="font-size:.75rem;">Edit</a>
+              <form action="/statuses/<%= s.id %>/toggle" method="POST" class="d-inline">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="btn btn-sm <%= s.status==='active'?'btn-outline-warning':'btn-outline-success' %>" style="font-size:.75rem;"><%= s.status==='active'?'Deactivate':'Activate' %></button>
+              </form>
+            </td>
+          </tr>
+        <% }); %>
+        <% if (!statuses.length) { %><tr><td colspan="6" class="empty-state"><i class="bi bi-tags"></i>No statuses found.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
