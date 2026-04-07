@@ -12,9 +12,9 @@ async function initDb() {
     const tableCheck = await query(
       "SELECT COUNT(*) as cnt FROM information_schema.tables WHERE table_name = 'users'"
     );
-    const count = parseInt(tableCheck[0].cnt || tableCheck[0].count || '0');
-    if (count === 0) {
-      console.log('No tables found — running schema + seed...');
+    const tableCount = parseInt(tableCheck[0].cnt || tableCheck[0].count || '0');
+    if (tableCount === 0) {
+      console.log('No tables found — running schema...');
       const schemaFile = path.join(__dirname, '..', 'schema_pg.sql');
       if (fs.existsSync(schemaFile)) {
         const schemaSql = fs.readFileSync(schemaFile, 'utf8');
@@ -23,11 +23,16 @@ async function initDb() {
         }
         console.log('Schema created.');
       }
+    }
+    const userCheck = await query("SELECT COUNT(*) as cnt FROM users");
+    const userCount = parseInt(userCheck[0].cnt || userCheck[0].count || '0');
+    if (userCount === 0) {
+      console.log('No users found — running seed...');
       const seed = require('./db/seed');
       await seed();
       console.log('Seed complete.');
     } else {
-      console.log('Database tables already exist, skipping init.');
+      console.log(`Database ready (${userCount} users found).`);
     }
   } catch (err) {
     console.error('DB init error:', err.message);
