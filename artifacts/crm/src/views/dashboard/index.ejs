@@ -86,11 +86,11 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
     const accent = projectColors[idx % projectColors.length];
     const pq = 'project_id=' + proj.id;
 
-    const projStats = [
-      { label: 'Total', value: proj.total, href: '/leads?' + pq, icon: 'bi-collection-fill', bg: '#f1f5f9', color: '#475569' },
-    ];
+    const cardStatusKeys = ['new','interested','hot','visit-planned','visit-done'];
+    const projStats = [];
     if (typeof statuses !== 'undefined' && statuses) {
       statuses.forEach(s => {
+        if (cardStatusKeys.indexOf(s.color) === -1) return;
         const cm = badgeBgMap[s.color] || badgeBgMap['secondary'];
         projStats.push({
           label: s.name,
