@@ -185,7 +185,10 @@ async function seed() {
   console.log('Admin:    admin@recrm.com / Admin@123');
   console.log('Managers: manager1@recrm.com – manager5@recrm.com / Manager@123');
   console.log('Staff:    staff1@recrm.com – staff10@recrm.com / Staff@123');
-  process.exit(0);
 }
 
-seed().catch(err => { console.error('Seed error:', err); process.exit(1); });
+module.exports = seed;
+
+if (require.main === module) {
+  seed().then(() => process.exit(0)).catch(err => { console.error('Seed error:', err); process.exit(1); });
+}
