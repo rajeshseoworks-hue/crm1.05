@@ -67,14 +67,8 @@ router.get('/', requireAuth, async (req, res) => {
       let where = '';
       let params = [];
       if (user.role === 'manager') {
-        const pids = user.project_ids && user.project_ids.length ? user.project_ids : (user.project_id ? [user.project_id] : []);
-        if (pids.length) {
-          const ph = pids.map(() => '?').join(',');
-          where = `WHERE l.project_id IN (${ph})`;
-          params = [...pids];
-        } else {
-          where = 'WHERE 1=0';
-        }
+        where = `WHERE (l.assigned_to = ? OR l.assigned_to IN (SELECT id FROM users WHERE manager_id = ? AND role = 'staff' AND status = 'active'))`;
+        params = [user.id, user.id];
       } else {
         where = 'WHERE 1=1';
       }
@@ -228,6 +222,11 @@ async function buildProjectCards(projects, statuses, today, user) {
 
   let extraWhere = '';
   let extraParams = [];
+
+  if (user.role === 'manager') {
+    extraWhere = ` AND (l.assigned_to = ? OR l.assigned_to IN (SELECT id FROM users WHERE manager_id = ? AND role = 'staff' AND status = 'active'))`;
+    extraParams = [user.id, user.id];
+  }
 
   const [statusRows, totalRows, dueRows, todayFuRows, dueLeadRows] = await Promise.all([
     query(

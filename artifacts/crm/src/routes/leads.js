@@ -21,10 +21,10 @@ const upload = multer({
 function buildLeadScope(user) {
   if (user.role === 'admin') return { where: '1=1', params: [] };
   if (user.role === 'manager') {
-    const pids = user.project_ids && user.project_ids.length ? user.project_ids : (user.project_id ? [user.project_id] : []);
-    if (!pids.length) return { where: '1=0', params: [] };
-    const placeholders = pids.map(() => '?').join(',');
-    return { where: `l.project_id IN (${placeholders})`, params: [...pids] };
+    return {
+      where: "(l.assigned_to = ? OR l.assigned_to IN (SELECT id FROM users WHERE manager_id = ? AND role = 'staff' AND status = 'active'))",
+      params: [user.id, user.id]
+    };
   }
   return {
     where: '(l.assigned_to = ? OR EXISTS (SELECT 1 FROM lead_staff_tracks lst WHERE lst.lead_id = l.id AND lst.staff_id = ?))',
@@ -42,8 +42,13 @@ async function authorizedLead(leadId, user) {
     }
   }
   if (user.role === 'manager') {
-    const pids = user.project_ids && user.project_ids.length ? user.project_ids : (user.project_id ? [user.project_id] : []);
-    if (!pids.includes(lead.project_id)) return false;
+    if (lead.assigned_to !== user.id) {
+      const staffMember = await queryOne(
+        "SELECT id FROM users WHERE id = ? AND manager_id = ? AND role = 'staff'",
+        [lead.assigned_to, user.id]
+      );
+      if (!staffMember) return false;
+    }
   }
   return lead;
 }
