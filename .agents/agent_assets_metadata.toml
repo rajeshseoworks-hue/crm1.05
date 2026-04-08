@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "RiZj9liSrCA87FM3g4LVO"
+uri = "file://leadslms-production.zip"
+type = "unspecified"
+title = "LeadsLMS — Hostinger Production Package"
