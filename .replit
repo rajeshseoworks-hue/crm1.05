@@ -26,3 +26,10 @@ timeoutMs = 20000
 
 [nix]
 channel = "stable-25_05"
+
+[userenv]
+
+[userenv.shared]
+VAPID_PUBLIC_KEY = "BGROZe8eKemOQ934JdI8y4MbhSqYjzN2MCjvdVs3uVQ4uigFeYzL742vwc-b9KeHNU5pNRBgyRjH9khqyQTi-VU"
+VAPID_PRIVATE_KEY = "UzrbdnqnWHjU_545T9TaWn0QiXi34S0YBfiB8vDTyyw"
+VAPID_EMAIL = "mailto:admin@leadslms.com"

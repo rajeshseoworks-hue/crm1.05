@@ -121,6 +121,34 @@ async function ensureMysqlTables() {
     `);
     console.log('lead_staff_tracks tables created.');
   }
+
+  if (!(await tableExists('push_subscriptions'))) {
+    await query(`
+      CREATE TABLE IF NOT EXISTS push_subscriptions (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        user_id INT UNSIGNED NOT NULL,
+        endpoint TEXT NOT NULL,
+        p256dh VARCHAR(500) NOT NULL,
+        auth VARCHAR(500) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_ps_user (user_id),
+        UNIQUE KEY uq_endpoint (endpoint(500))
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+    console.log('push_subscriptions table created.');
+  }
+
+  const checkCol = (tbl, col) => query(
+    "SELECT COUNT(*) as cnt FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=?",
+    [tbl, col]
+  ).then(r => parseInt(r[0].cnt || '0') > 0);
+
+  if (!(await checkCol('leads', 'followup_notified'))) {
+    await query("ALTER TABLE leads ADD COLUMN followup_notified TINYINT(1) NOT NULL DEFAULT 0");
+  }
+  if (!(await checkCol('lead_staff_tracks', 'followup_notified'))) {
+    await query("ALTER TABLE lead_staff_tracks ADD COLUMN followup_notified TINYINT(1) NOT NULL DEFAULT 0");
+  }
 }
 
 async function ensurePostgresTables() {
@@ -226,6 +254,23 @@ async function ensurePostgresTables() {
     await pool.query(`CREATE INDEX IF NOT EXISTS idx_ltl_lead ON lead_track_logs(lead_id)`);
     await pool.query(`CREATE INDEX IF NOT EXISTS idx_ltl_staff ON lead_track_logs(staff_id)`);
   }
+
+  const psCheck = await query("SELECT COUNT(*) as cnt FROM information_schema.tables WHERE table_name = 'push_subscriptions'");
+  if (parseInt(psCheck[0].cnt || '0') === 0) {
+    await pool.query(`
+      CREATE TABLE push_subscriptions (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        endpoint TEXT NOT NULL UNIQUE,
+        p256dh VARCHAR(500) NOT NULL,
+        auth VARCHAR(500) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+  }
+
+  await pool.query(`ALTER TABLE leads ADD COLUMN IF NOT EXISTS followup_notified BOOLEAN DEFAULT FALSE`);
+  await pool.query(`ALTER TABLE lead_staff_tracks ADD COLUMN IF NOT EXISTS followup_notified BOOLEAN DEFAULT FALSE`);
 }
 
 async function initDb() {
@@ -280,6 +325,12 @@ async function initDb() {
 }
 
 initDb().then(() => {
+  if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
+    const { startNotificationCron } = require('./services/notifications');
+    startNotificationCron();
+  } else {
+    console.warn('VAPID keys not set — push notifications disabled.');
+  }
   app.listen(PORT, () => {
     console.log(`LeadsLMS running on port ${PORT}`);
   });

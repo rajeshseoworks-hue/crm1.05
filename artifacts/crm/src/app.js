@@ -22,6 +22,7 @@ const sourcesRoutes = require('./routes/sources');
 const waTemplatesRoutes = require('./routes/waTemplates');
 const integrationsRoutes = require('./routes/integrations');
 const webhooksRoutes = require('./routes/webhooks');
+const pushRoutes = require('./routes/push');
 
 const app = express();
 
@@ -197,6 +198,7 @@ app.use('/sources', sourcesRoutes);
 app.use('/profile', profileRoutes);
 app.use('/wa-templates', waTemplatesRoutes);
 app.use('/integrations', integrationsRoutes);
+app.use('/push', pushRoutes);
 
 app.use((req, res) => {
   res.status(404).render('error', { title: 'Page Not Found', message: 'The page you requested does not exist.', code: 404 });

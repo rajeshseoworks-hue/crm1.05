@@ -9,6 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="LeadsLMS">
+  <% if (typeof csrfToken !== 'undefined' && csrfToken) { %><meta name="csrf-token" content="<%= csrfToken %>"><% } %>
   <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
@@ -223,6 +224,7 @@
         <a href="/wa-templates" class="nav-link"><i class="bi bi-whatsapp" style="color:#25D366;"></i> WA Templates</a>
         <a href="/profile" class="nav-link"><i class="bi bi-person-circle"></i> Profile</a>
         <a href="#" id="pwaInstallBtn" class="nav-link" style="display:none; color:#10b981;" onclick="pwaInstall();return false;"><i class="bi bi-download"></i> Install App</a>
+        <a href="#" id="notifBtn" class="nav-link" onclick="toggleNotifications();return false;" style="display:none;"><i class="bi bi-bell-fill" id="notifIcon"></i> <span id="notifLabel">Enable Reminders</span></a>
         <a href="/auth/logout" class="nav-link" style="color:#f87171;"><i class="bi bi-box-arrow-right"></i> Logout</a>
       <% } %>
     </div>
@@ -299,8 +301,101 @@
       link.addEventListener('click', function() { if (window.innerWidth < 992) closeSidebar(); });
     });
 
-    if ('serviceWorker' in navigator) {
+    var _swReg = null;
+
+    if ('serviceWorker' in navigator && 'PushManager' in window) {
+      navigator.serviceWorker.register('/sw.js').then(function(reg) {
+        _swReg = reg;
+        var btn = document.getElementById('notifBtn');
+        if (btn) btn.style.display = '';
+        Notification.requestPermission().then(function(perm) {
+          if (perm === 'granted') {
+            subscribeIfNeeded(reg);
+          }
+        });
+        updateNotifButton(reg);
+      }).catch(function() {});
+    } else if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(function() {});
+    }
+
+    function urlBase64ToUint8Array(base64String) {
+      var padding = '='.repeat((4 - base64String.length % 4) % 4);
+      var base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+      var rawData = window.atob(base64);
+      var outputArray = new Uint8Array(rawData.length);
+      for (var i = 0; i < rawData.length; ++i) { outputArray[i] = rawData.charCodeAt(i); }
+      return outputArray;
+    }
+
+    function subscribeIfNeeded(reg) {
+      reg.pushManager.getSubscription().then(function(existing) {
+        if (existing) { updateNotifButton(reg); return; }
+        fetch('/push/vapid-public-key').then(function(r) { return r.json(); }).then(function(data) {
+          if (!data.publicKey) return;
+          reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(data.publicKey)
+          }).then(function(sub) {
+            var key = sub.getKey('p256dh');
+            var auth = sub.getKey('auth');
+            fetch('/push/subscribe', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]') ? document.querySelector('meta[name="csrf-token"]').content : '' },
+              body: JSON.stringify({
+                endpoint: sub.endpoint,
+                keys: {
+                  p256dh: btoa(String.fromCharCode.apply(null, new Uint8Array(key))),
+                  auth: btoa(String.fromCharCode.apply(null, new Uint8Array(auth)))
+                }
+              })
+            }).then(function() { updateNotifButton(reg); });
+          }).catch(function() {});
+        });
+      });
+    }
+
+    function updateNotifButton(reg) {
+      if (!reg) return;
+      reg.pushManager.getSubscription().then(function(sub) {
+        var btn = document.getElementById('notifBtn');
+        var icon = document.getElementById('notifIcon');
+        var label = document.getElementById('notifLabel');
+        if (!btn) return;
+        if (sub) {
+          btn.style.color = '#10b981';
+          if (icon) icon.className = 'bi bi-bell-fill';
+          if (label) label.textContent = 'Reminders On';
+        } else {
+          btn.style.color = '#94a3b8';
+          if (icon) icon.className = 'bi bi-bell-slash';
+          if (label) label.textContent = 'Enable Reminders';
+        }
+      });
+    }
+
+    function toggleNotifications() {
+      if (!_swReg) return;
+      _swReg.pushManager.getSubscription().then(function(sub) {
+        if (sub) {
+          sub.unsubscribe().then(function() {
+            fetch('/push/unsubscribe', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ endpoint: sub.endpoint })
+            });
+            updateNotifButton(_swReg);
+          });
+        } else {
+          Notification.requestPermission().then(function(perm) {
+            if (perm === 'granted') {
+              subscribeIfNeeded(_swReg);
+            } else {
+              alert('Please allow notifications in your browser/device settings.');
+            }
+          });
+        }
+      });
     }
 
     var _deferredPWA = null;

@@ -82,6 +82,7 @@ CREATE TABLE IF NOT EXISTS leads (
   status VARCHAR(50) NOT NULL DEFAULT 'New Lead',
   next_followup_date DATE NULL,
   next_followup_time TIME NULL,
+  followup_notified TINYINT(1) NOT NULL DEFAULT 0,
   last_remark TEXT,
   city VARCHAR(100),
   budget VARCHAR(100),
@@ -220,6 +221,7 @@ CREATE TABLE IF NOT EXISTS lead_staff_tracks (
   last_remark TEXT,
   next_followup_date DATE NULL,
   next_followup_time TIME NULL,
+  followup_notified TINYINT(1) NOT NULL DEFAULT 0,
   visit_status VARCHAR(20) NULL,
   visit_date DATE NULL,
   visit_time TIME NULL,
@@ -249,6 +251,18 @@ CREATE TABLE IF NOT EXISTS lead_track_logs (
   INDEX idx_ltl_staff (staff_id),
   CONSTRAINT fk_ltl_lead FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE,
   CONSTRAINT fk_ltl_staff FOREIGN KEY (staff_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Push notification subscriptions
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  endpoint TEXT NOT NULL,
+  p256dh VARCHAR(500) NOT NULL,
+  auth VARCHAR(500) NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_ps_user (user_id),
+  UNIQUE KEY uq_endpoint (endpoint(500))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Cross-table foreign keys (added after all tables exist)
