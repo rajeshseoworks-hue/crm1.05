@@ -1,3 +1,14 @@
+<style>
+.hierarchy-group { margin-bottom: .5rem; }
+.manager-row td { background: #f8f9ff !important; font-weight: 600; }
+.staff-row td:first-child { padding-left: 2rem; }
+.staff-row td { border-left: 3px solid transparent; }
+.staff-indent-bar { display:inline-block; width:18px; height:2px; background:#6c757d; opacity:.35; vertical-align:middle; margin-right:6px; }
+.team-badge { display:inline-block; background:#e8eeff; color:#3b4fd8; border-radius:8px; font-size:.7rem; font-weight:600; padding:2px 8px; margin-left:4px; white-space:nowrap; }
+.reporting-to { font-size:.78rem; color:#64748b; }
+.unassigned-section td { background:#fff9f0 !important; }
+</style>
+
 <div class="d-flex justify-content-between align-items-center mb-3">
   <div></div>
   <% if (user.role === 'admin') { %><a href="/users/new" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Add User</a><% } %>
@@ -6,66 +17,221 @@
 <div class="card">
   <div class="desktop-table">
     <div class="table-responsive">
-      <table class="table table-hover mb-0">
+      <table class="table table-hover mb-0" style="font-size:.875rem;">
         <thead>
-          <tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Projects</th><th>Leads</th><th>Status</th><th>Actions</th></tr>
+          <tr>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Phone</th>
+            <th>Role</th>
+            <th>Projects</th>
+            <th>Reporting To</th>
+            <th>Leads</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
         </thead>
         <tbody>
-          <% users.forEach(u => { %>
+
+          <%/* ── Admin rows ──*/%>
+          <% admins.forEach(u => { %>
             <tr>
               <td class="fw-semibold"><%= u.name %></td>
               <td><%= u.email %></td>
               <td><%= u.phone || '-' %></td>
-              <td><span class="badge <%= u.role==='admin'?'bg-danger':u.role==='manager'?'bg-warning text-dark':'bg-info text-dark' %>" style="font-size:.7rem;"><%= u.role %></span></td>
-              <td><small><%= u.project_names && u.project_names.length ? u.project_names.join(', ') : (u.project_name || '-') %></small></td>
+              <td><span class="badge bg-danger" style="font-size:.7rem;">admin</span></td>
+              <td><small><%= u.project_names && u.project_names.length ? u.project_names.join(', ') : '-' %></small></td>
+              <td><span class="text-muted" style="font-size:.75rem;">—</span></td>
               <td><span class="badge bg-light text-dark"><%= u.lead_count || 0 %></span></td>
-              <td><span class="badge <%= u.status === 'active' ? 'bg-success' : 'bg-secondary' %>" style="font-size:.65rem;"><%= u.status %></span></td>
+              <td><span class="badge bg-success" style="font-size:.65rem;">active</span></td>
               <td class="table-actions">
                 <% if (user.role === 'admin') { %>
                 <a href="/users/<%= u.id %>/edit" class="btn btn-sm btn-outline-primary" style="font-size:.75rem;">Edit</a>
-                <form action="/users/<%= u.id %>/toggle" method="POST" class="d-inline">
-                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                  <button class="btn btn-sm <%= u.status==='active'?'btn-outline-warning':'btn-outline-success' %>" style="font-size:.75rem;"><%= u.status==='active'?'Deactivate':'Activate' %></button>
-                </form>
                 <% } else { %>-<% } %>
               </td>
             </tr>
           <% }); %>
-          <% if (!users.length) { %><tr><td colspan="8" class="empty-state"><i class="bi bi-people"></i>No users found.</td></tr><% } %>
+
+          <%/* ── Manager + Staff groups ──*/%>
+          <% managers.forEach(m => { %>
+
+            <%/* Manager row */%>
+            <tr class="manager-row">
+              <td>
+                <i class="bi bi-person-workspace me-1" style="color:#6c63ff;font-size:.85rem;"></i>
+                <%= m.name %>
+                <% if (m.staff && m.staff.length) { %>
+                  <span class="team-badge"><i class="bi bi-people-fill me-1"></i><%= m.staff.length %> staff</span>
+                <% } %>
+              </td>
+              <td><%= m.email %></td>
+              <td><%= m.phone || '-' %></td>
+              <td><span class="badge bg-warning text-dark" style="font-size:.7rem;">manager</span></td>
+              <td><small><%= m.project_names && m.project_names.length ? m.project_names.join(', ') : '-' %></small></td>
+              <td><span class="reporting-to"><i class="bi bi-arrow-up-right me-1"></i>Admin</span></td>
+              <td><span class="badge bg-light text-dark"><%= m.lead_count || 0 %></span></td>
+              <td><span class="badge <%= m.status === 'active' ? 'bg-success' : 'bg-secondary' %>" style="font-size:.65rem;"><%= m.status %></span></td>
+              <td class="table-actions">
+                <% if (user.role === 'admin') { %>
+                <a href="/users/<%= m.id %>/edit" class="btn btn-sm btn-outline-primary" style="font-size:.75rem;">Edit</a>
+                <form action="/users/<%= m.id %>/toggle" method="POST" class="d-inline">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button class="btn btn-sm <%= m.status==='active'?'btn-outline-warning':'btn-outline-success' %>" style="font-size:.75rem;"><%= m.status==='active'?'Deactivate':'Activate' %></button>
+                </form>
+                <% } else { %>-<% } %>
+              </td>
+            </tr>
+
+            <%/* Staff rows under this manager */%>
+            <% (m.staff || []).forEach(s => { %>
+              <tr class="staff-row">
+                <td>
+                  <span class="staff-indent-bar"></span>
+                  <i class="bi bi-person me-1" style="color:#0ea5e9;font-size:.8rem;"></i>
+                  <%= s.name %>
+                </td>
+                <td><%= s.email %></td>
+                <td><%= s.phone || '-' %></td>
+                <td><span class="badge bg-info text-dark" style="font-size:.7rem;">staff</span></td>
+                <td><small><%= s.project_names && s.project_names.length ? s.project_names.join(', ') : '-' %></small></td>
+                <td><span class="reporting-to"><i class="bi bi-arrow-up-right me-1"></i><%= m.name %></span></td>
+                <td><span class="badge bg-light text-dark"><%= s.lead_count || 0 %></span></td>
+                <td><span class="badge <%= s.status === 'active' ? 'bg-success' : 'bg-secondary' %>" style="font-size:.65rem;"><%= s.status %></span></td>
+                <td class="table-actions">
+                  <% if (user.role === 'admin') { %>
+                  <a href="/users/<%= s.id %>/edit" class="btn btn-sm btn-outline-primary" style="font-size:.75rem;">Edit</a>
+                  <form action="/users/<%= s.id %>/toggle" method="POST" class="d-inline">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button class="btn btn-sm <%= s.status==='active'?'btn-outline-warning':'btn-outline-success' %>" style="font-size:.75rem;"><%= s.status==='active'?'Deactivate':'Activate' %></button>
+                  </form>
+                  <% } else { %>-<% } %>
+                </td>
+              </tr>
+            <% }); %>
+
+          <% }); %>
+
+          <%/* ── Unassigned staff ──*/%>
+          <% if (unassignedStaff && unassignedStaff.length) { %>
+            <tr><td colspan="9" class="py-1 px-3" style="background:#fff3cd;font-size:.75rem;color:#856404;"><i class="bi bi-exclamation-triangle me-1"></i>Staff without a manager assigned</td></tr>
+            <% unassignedStaff.forEach(s => { %>
+              <tr class="unassigned-section">
+                <td class="fw-semibold"><%= s.name %></td>
+                <td><%= s.email %></td>
+                <td><%= s.phone || '-' %></td>
+                <td><span class="badge bg-info text-dark" style="font-size:.7rem;">staff</span></td>
+                <td><small><%= s.project_names && s.project_names.length ? s.project_names.join(', ') : '-' %></small></td>
+                <td><span class="text-warning" style="font-size:.75rem;"><i class="bi bi-exclamation-circle me-1"></i>Not assigned</span></td>
+                <td><span class="badge bg-light text-dark"><%= s.lead_count || 0 %></span></td>
+                <td><span class="badge <%= s.status === 'active' ? 'bg-success' : 'bg-secondary' %>" style="font-size:.65rem;"><%= s.status %></span></td>
+                <td class="table-actions">
+                  <% if (user.role === 'admin') { %>
+                  <a href="/users/<%= s.id %>/edit" class="btn btn-sm btn-outline-primary" style="font-size:.75rem;">Edit</a>
+                  <form action="/users/<%= s.id %>/toggle" method="POST" class="d-inline">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button class="btn btn-sm <%= s.status==='active'?'btn-outline-warning':'btn-outline-success' %>" style="font-size:.75rem;"><%= s.status==='active'?'Deactivate':'Activate' %></button>
+                  </form>
+                  <% } else { %>-<% } %>
+                </td>
+              </tr>
+            <% }); %>
+          <% } %>
+
+          <% if (!users.length) { %><tr><td colspan="9" class="empty-state"><i class="bi bi-people"></i>No users found.</td></tr><% } %>
         </tbody>
       </table>
     </div>
   </div>
 
+  <%/* ── Mobile cards ──*/%>
   <div class="mobile-lead-card">
     <div class="card-body p-2">
-      <% users.forEach(u => { %>
+
+      <% admins.forEach(u => { %>
         <div class="lead-card-mobile">
           <div class="d-flex justify-content-between align-items-start mb-1">
             <div>
-              <div class="lead-name"><%= u.name %></div>
-              <div class="lead-meta"><%= u.email %></div>
-              <div class="lead-meta"><%= u.phone || 'No phone' %> &middot; <%= u.project_names && u.project_names.length ? u.project_names.join(', ') : (u.project_name || 'No project') %></div>
+              <div class="lead-name"><i class="bi bi-shield-check me-1 text-danger"></i><%= u.name %></div>
+              <div class="lead-meta"><%= u.email %> &middot; <%= u.phone || 'No phone' %></div>
+              <div class="lead-meta"><%= u.project_names && u.project_names.length ? u.project_names.join(', ') : 'No project' %></div>
+            </div>
+            <span class="badge bg-danger" style="font-size:.8rem;">admin</span>
+          </div>
+        </div>
+      <% }); %>
+
+      <% managers.forEach(m => { %>
+        <div style="background:#f0f2ff;border-radius:10px;padding:10px;margin-bottom:6px;">
+          <div class="d-flex justify-content-between align-items-start mb-1">
+            <div>
+              <div class="lead-name"><i class="bi bi-person-workspace me-1" style="color:#6c63ff;"></i><%= m.name %></div>
+              <div class="lead-meta"><%= m.email %></div>
+              <div class="lead-meta"><%= m.phone || 'No phone' %> &middot; <%= m.project_names && m.project_names.length ? m.project_names.join(', ') : 'No project' %></div>
+              <div class="lead-meta"><i class="bi bi-arrow-up-right me-1"></i>Reports to: <strong>Admin</strong></div>
             </div>
             <div class="d-flex flex-column align-items-end gap-1">
-              <span class="badge <%= u.role==='admin'?'bg-danger':u.role==='manager'?'bg-warning text-dark':'bg-info text-dark' %>" style="font-size:.8rem;"><%= u.role %></span>
-              <span class="badge <%= u.status === 'active' ? 'bg-success' : 'bg-secondary' %>" style="font-size:.78rem;"><%= u.status %></span>
+              <span class="badge bg-warning text-dark" style="font-size:.8rem;">manager</span>
+              <span class="badge <%= m.status === 'active' ? 'bg-success' : 'bg-secondary' %>" style="font-size:.75rem;"><%= m.status %></span>
             </div>
           </div>
-          <div class="d-flex justify-content-between align-items-center mt-1">
-            <small style="color:#94a3b8;"><%= u.lead_count || 0 %> leads</small>
+          <% if (m.staff && m.staff.length) { %>
+            <div style="font-size:.72rem;color:#6c63ff;font-weight:600;margin:6px 0 4px;"><i class="bi bi-people-fill me-1"></i>Team (<%= m.staff.length %>)</div>
+            <% m.staff.forEach(s => { %>
+              <div class="d-flex justify-content-between align-items-center" style="background:#fff;border-radius:8px;padding:6px 10px;margin-bottom:4px;">
+                <div>
+                  <div style="font-size:.82rem;font-weight:600;"><i class="bi bi-person me-1" style="color:#0ea5e9;"></i><%= s.name %></div>
+                  <div style="font-size:.72rem;color:#64748b;"><%= s.email %></div>
+                </div>
+                <div class="d-flex flex-column align-items-end gap-1">
+                  <span class="badge bg-info text-dark" style="font-size:.7rem;">staff</span>
+                  <span class="badge <%= s.status === 'active' ? 'bg-success' : 'bg-secondary' %>" style="font-size:.65rem;"><%= s.status %></span>
+                  <% if (user.role === 'admin') { %>
+                  <a href="/users/<%= s.id %>/edit" class="btn btn-sm btn-outline-primary" style="font-size:.75rem;padding:2px 8px;">Edit</a>
+                  <% } %>
+                </div>
+              </div>
+            <% }); %>
+          <% } %>
+          <div class="d-flex gap-1 mt-2 justify-content-end">
             <% if (user.role === 'admin') { %>
-            <div class="d-flex gap-1">
-              <a href="/users/<%= u.id %>/edit" class="btn btn-sm btn-outline-primary" style="font-size:.85rem; padding:5px 12px;">Edit</a>
-              <form action="/users/<%= u.id %>/toggle" method="POST" class="d-inline">
-                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                <button class="btn btn-sm <%= u.status==='active'?'btn-outline-warning':'btn-outline-success' %>" style="font-size:.85rem; padding:5px 12px;"><%= u.status==='active'?'Deactivate':'Activate' %></button>
-              </form>
-            </div>
+            <a href="/users/<%= m.id %>/edit" class="btn btn-sm btn-outline-primary" style="font-size:.85rem; padding:5px 12px;">Edit</a>
+            <form action="/users/<%= m.id %>/toggle" method="POST" class="d-inline">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-sm <%= m.status==='active'?'btn-outline-warning':'btn-outline-success' %>" style="font-size:.85rem; padding:5px 12px;"><%= m.status==='active'?'Deactivate':'Activate' %></button>
+            </form>
             <% } %>
           </div>
         </div>
       <% }); %>
+
+      <% if (unassignedStaff && unassignedStaff.length) { %>
+        <div style="font-size:.72rem;color:#92400e;background:#fef3c7;border-radius:6px;padding:4px 8px;margin-bottom:6px;"><i class="bi bi-exclamation-triangle me-1"></i>Staff without a manager</div>
+        <% unassignedStaff.forEach(s => { %>
+          <div class="lead-card-mobile" style="border-left:3px solid #f59e0b;">
+            <div class="d-flex justify-content-between align-items-start mb-1">
+              <div>
+                <div class="lead-name"><%= s.name %></div>
+                <div class="lead-meta"><%= s.email %> &middot; <%= s.phone || 'No phone' %></div>
+                <div class="lead-meta" style="color:#f59e0b;"><i class="bi bi-exclamation-circle me-1"></i>No manager assigned</div>
+              </div>
+              <div class="d-flex flex-column align-items-end gap-1">
+                <span class="badge bg-info text-dark" style="font-size:.8rem;">staff</span>
+                <span class="badge <%= s.status === 'active' ? 'bg-success' : 'bg-secondary' %>" style="font-size:.78rem;"><%= s.status %></span>
+              </div>
+            </div>
+            <% if (user.role === 'admin') { %>
+            <div class="d-flex gap-1 justify-content-end mt-1">
+              <a href="/users/<%= s.id %>/edit" class="btn btn-sm btn-outline-primary" style="font-size:.85rem; padding:5px 12px;">Edit</a>
+              <form action="/users/<%= s.id %>/toggle" method="POST" class="d-inline">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="btn btn-sm <%= s.status==='active'?'btn-outline-warning':'btn-outline-success' %>" style="font-size:.85rem; padding:5px 12px;"><%= s.status==='active'?'Deactivate':'Activate' %></button>
+              </form>
+            </div>
+            <% } %>
+          </div>
+        <% }); %>
+      <% } %>
+
       <% if (!users.length) { %>
         <div class="empty-state"><i class="bi bi-people"></i>No users found.</div>
       <% } %>

@@ -35,11 +35,12 @@
               </select>
             </div>
             <div class="col-12 col-md-6">
-              <label class="form-label">Manager (for staff)</label>
+              <label class="form-label">Reporting Manager</label>
               <select name="manager_id" class="form-select">
-                <option value="">-- No Manager --</option>
+                <option value="">-- None (Admin-level) --</option>
                 <% managers.forEach(m => { %><option value="<%= m.id %>" <%= editUser && editUser.manager_id==m.id?'selected':'' %>><%= m.name %></option><% }); %>
               </select>
+              <small class="form-text" style="color:#94a3b8;">Select who this user reports to. Leave blank for admin/managers who report directly to admin.</small>
             </div>
             <div class="col-12">
               <label class="form-label">Assigned Projects</label>

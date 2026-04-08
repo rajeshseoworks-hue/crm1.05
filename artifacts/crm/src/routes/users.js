@@ -6,35 +6,42 @@ const { query, queryOne, execute } = require('../db/connection');
 
 router.get('/', requireManagerOrAdmin, async (req, res) => {
   const user = req.session.user;
-  let users;
+  let allUsers;
   if (user.role === 'admin') {
-    users = await query(`
-      SELECT u.id, u.name, u.email, u.phone, u.role, u.status, u.created_at,
-             p.name as project_name, m.name as manager_name,
+    allUsers = await query(`
+      SELECT u.id, u.name, u.email, u.phone, u.role, u.status, u.manager_id,
+             m.name as manager_name,
              (SELECT COUNT(*) FROM leads WHERE assigned_to = u.id) as lead_count
       FROM users u
-      LEFT JOIN projects p ON u.project_id = p.id
       LEFT JOIN users m ON u.manager_id = m.id
-      ORDER BY u.role, u.name
+      ORDER BY CASE u.role WHEN 'admin' THEN 0 WHEN 'manager' THEN 1 ELSE 2 END, u.name
     `);
   } else {
-    users = await query(`
-      SELECT u.id, u.name, u.email, u.phone, u.role, u.status, u.created_at,
-             p.name as project_name,
+    allUsers = await query(`
+      SELECT u.id, u.name, u.email, u.phone, u.role, u.status, u.manager_id,
              (SELECT COUNT(*) FROM leads WHERE assigned_to = u.id) as lead_count
       FROM users u
-      LEFT JOIN projects p ON u.project_id = p.id
       WHERE u.manager_id = ? OR u.id = ?
-      ORDER BY u.role, u.name
+      ORDER BY CASE u.role WHEN 'manager' THEN 0 ELSE 1 END, u.name
     `, [user.id, user.id]);
+    allUsers.forEach(u => {
+      if (u.role === 'staff') u.manager_name = req.session.user.name;
+    });
   }
 
-  for (const u of users) {
+  for (const u of allUsers) {
     const ups = await query('SELECT p.name FROM user_projects up JOIN projects p ON p.id = up.project_id WHERE up.user_id = ? ORDER BY p.name', [u.id]);
     u.project_names = ups.map(r => r.name);
   }
 
-  res.render('users/index', { title: 'Users', users });
+  const admins = allUsers.filter(u => u.role === 'admin');
+  const managers = allUsers.filter(u => u.role === 'manager').map(m => ({
+    ...m,
+    staff: allUsers.filter(s => s.role === 'staff' && s.manager_id === m.id)
+  }));
+  const unassignedStaff = allUsers.filter(u => u.role === 'staff' && !u.manager_id);
+
+  res.render('users/index', { title: 'Users', users: allUsers, admins, managers, unassignedStaff });
 });
 
 router.get('/new', requireAdmin, async (req, res) => {
