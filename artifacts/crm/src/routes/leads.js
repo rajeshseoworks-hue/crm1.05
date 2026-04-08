@@ -493,8 +493,8 @@ router.post('/', requireAuth, async (req, res) => {
       const val = req.body[`cf_${cf.id}`];
       if (val !== undefined && val !== '') {
         await execute(
-          'INSERT INTO lead_custom_field_values (lead_id, field_id, value) VALUES (?,?,?) ON DUPLICATE KEY UPDATE value=?',
-          [leadId, cf.id, val, val]
+          'INSERT INTO lead_custom_field_values (lead_id, field_id, value) VALUES (?,?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)',
+          [leadId, cf.id, val]
         );
       }
     }
@@ -732,8 +732,8 @@ router.post('/:id', requireAuth, async (req, res) => {
       const val = req.body[`cf_${cf.id}`];
       if (val !== undefined) {
         await execute(
-          'INSERT INTO lead_custom_field_values (lead_id, field_id, value) VALUES (?,?,?) ON DUPLICATE KEY UPDATE value=?',
-          [leadId, cf.id, val, val]
+          'INSERT INTO lead_custom_field_values (lead_id, field_id, value) VALUES (?,?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)',
+          [leadId, cf.id, val]
         );
       }
     }

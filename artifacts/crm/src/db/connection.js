@@ -52,8 +52,9 @@ function adaptSql(sql) {
   // INSERT IGNORE -> INSERT + ON CONFLICT DO NOTHING at end
   sql = sql.replace(/INSERT IGNORE INTO/gi, 'INSERT INTO');
 
-  // ON DUPLICATE KEY UPDATE col = $N -> ON CONFLICT DO NOTHING (generic)
+  // ON DUPLICATE KEY UPDATE col = $N or col = VALUES(col) -> ON CONFLICT DO NOTHING (generic)
   sql = sql.replace(/ON DUPLICATE KEY UPDATE\s+\w+\s*=\s*\$\d+/gi, 'ON CONFLICT DO NOTHING');
+  sql = sql.replace(/ON DUPLICATE KEY UPDATE\s+\w+\s*=\s*VALUES\(\w+\)/gi, 'ON CONFLICT DO NOTHING');
 
   // Custom field values has a UNIQUE (lead_id, field_id) so use proper upsert
   if (isCustomFieldInsert && hasOnDuplicate) {
