@@ -2,16 +2,29 @@ const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
 const csrf = require('csurf');
+const rateLimit = require('express-rate-limit');
 const { queryOne, query } = require('../db/connection');
 
 const csrfProtection = csrf();
+
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  skipSuccessfulRequests: true,
+  handler: (req, res) => {
+    req.flash('error', 'Too many login attempts. Please wait 15 minutes and try again.');
+    res.redirect('/auth/login');
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 
 router.get('/login', csrfProtection, (req, res) => {
   if (req.session.user) return res.redirect('/dashboard');
   res.render('auth/login', { title: 'Login', csrfToken: req.csrfToken() });
 });
 
-router.post('/login', csrfProtection, async (req, res) => {
+router.post('/login', loginLimiter, csrfProtection, async (req, res) => {
   const { email, password } = req.body;
   if (!email || !password) {
     req.flash('error', 'Email and password are required.');

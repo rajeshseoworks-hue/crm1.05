@@ -175,7 +175,7 @@ router.get('/', requireAuth, async (req, res) => {
     const totalPages = Math.ceil(total / limit);
 
     const isStaff = user.role === 'staff';
-    const staffId = parseInt(user.id);
+    const staffId = Math.floor(Math.abs(parseInt(user.id) || 0));
     const trackJoin = isStaff ? `LEFT JOIN lead_staff_tracks my_track ON my_track.lead_id = l.id AND my_track.staff_id = ${staffId}` : '';
     const statusCol = isStaff ? 'COALESCE(my_track.status, l.status) as status' : 'l.status';
     const followupCol = isStaff ? 'COALESCE(my_track.next_followup_date, l.next_followup_date) as next_followup_date' : 'l.next_followup_date';

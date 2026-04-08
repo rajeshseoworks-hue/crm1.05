@@ -270,7 +270,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script>
-    var _waTemplate = <%- typeof waTemplateBody !== 'undefined' && waTemplateBody ? JSON.stringify(waTemplateBody) : 'null' %>;
+    var _waTemplate = <%- (typeof waTemplateBody !== 'undefined' && waTemplateBody ? JSON.stringify(waTemplateBody) : 'null').replace(/<\//g, '<\\/') %>;
     function waUrl(phone, leadData) {
       var clean = String(phone || '').replace(/\D/g, '');
       if (!_waTemplate) return 'https://wa.me/' + clean;

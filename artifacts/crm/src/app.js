@@ -6,7 +6,9 @@ const path = require('path');
 const csrf = require('csurf');
 const ejs = require('ejs');
 const compression = require('compression');
+const helmet = require('helmet');
 
+const { sanitizeBody } = require('./utils/sanitize');
 const authRoutes = require('./routes/auth');
 const dashboardRoutes = require('./routes/dashboard');
 const leadsRoutes = require('./routes/leads');
@@ -24,6 +26,29 @@ const webhooksRoutes = require('./routes/webhooks');
 const app = express();
 
 app.use(compression());
+
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'", "cdn.jsdelivr.net"],
+      scriptSrcAttr: ["'unsafe-inline'"],
+      styleSrc: ["'self'", "'unsafe-inline'", "cdn.jsdelivr.net", "fonts.googleapis.com"],
+      fontSrc: ["'self'", "data:", "cdn.jsdelivr.net", "fonts.gstatic.com"],
+      imgSrc: ["'self'", "data:", "https:"],
+      connectSrc: ["'self'"],
+      frameSrc: ["'none'"],
+      objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
+    },
+  },
+  crossOriginEmbedderPolicy: false,
+  frameguard: process.env.NODE_ENV === 'production' ? { action: 'sameorigin' } : false,
+  hsts: process.env.NODE_ENV === 'production'
+    ? { maxAge: 31536000, includeSubDomains: true }
+    : false,
+}));
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
@@ -67,6 +92,7 @@ app.use(express.static(path.join(__dirname, '..', 'public'), {
 
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
+app.use(sanitizeBody);
 app.use('/api/webhook', webhooksRoutes);
 app.use(methodOverride('_method'));
 
@@ -80,6 +106,7 @@ if (!sessionSecret && process.env.NODE_ENV === 'production') {
 
 app.set('trust proxy', 1);
 app.use(session({
+  name: 'sid',
   secret: sessionSecret || 'fallback-secret-change-in-production',
   resave: false,
   saveUninitialized: false,
@@ -87,7 +114,8 @@ app.use(session({
     secure: process.env.NODE_ENV === 'production',
     httpOnly: true,
     maxAge: 8 * 60 * 60 * 1000,
-    sameSite: 'lax'
+    sameSite: 'lax',
+    path: '/',
   }
 }));
 
