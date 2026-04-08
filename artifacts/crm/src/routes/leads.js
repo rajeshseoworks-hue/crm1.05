@@ -65,6 +65,33 @@ function getUserProjects(user) {
   return pids;
 }
 
+async function getProjectStaff(user, projectId) {
+  if (user.role === 'staff') return [];
+  if (projectId) {
+    if (user.role === 'admin') {
+      return await query(
+        `SELECT u.id, u.name FROM users u
+         JOIN user_projects up ON up.user_id = u.id AND up.project_id = ?
+         WHERE u.role = 'staff' AND u.status = 'active' ORDER BY u.name`,
+        [projectId]
+      );
+    } else {
+      return await query(
+        `SELECT u.id, u.name FROM users u
+         JOIN user_projects up ON up.user_id = u.id AND up.project_id = ?
+         WHERE u.role = 'staff' AND u.manager_id = ? AND u.status = 'active' ORDER BY u.name`,
+        [projectId, user.id]
+      );
+    }
+  }
+  return await query(
+    user.role === 'admin'
+      ? "SELECT id, name FROM users WHERE role='staff' AND status='active' ORDER BY name"
+      : "SELECT id, name FROM users WHERE role='staff' AND manager_id=? AND status='active' ORDER BY name",
+    user.role === 'manager' ? [user.id] : []
+  );
+}
+
 router.get('/custom-fields/:projectId', requireAuth, async (req, res) => {
   try {
     const fields = await query(
@@ -72,6 +99,16 @@ router.get('/custom-fields/:projectId', requireAuth, async (req, res) => {
       [req.params.projectId]
     );
     res.json(fields);
+  } catch (err) {
+    res.json([]);
+  }
+});
+
+router.get('/staff-for-project/:projectId', requireAuth, async (req, res) => {
+  try {
+    const user = req.session.user;
+    const staff = await getProjectStaff(user, req.params.projectId);
+    res.json(staff);
   } catch (err) {
     res.json([]);
   }
@@ -400,14 +437,7 @@ router.get('/new', requireAuth, async (req, res) => {
       projects = [];
     }
   }
-  const staffList = user.role !== 'staff'
-    ? await query(
-        user.role === 'admin'
-          ? "SELECT id, name FROM users WHERE role='staff' AND status='active' ORDER BY name"
-          : "SELECT id, name FROM users WHERE role='staff' AND manager_id=? AND status='active' ORDER BY name",
-        user.role === 'manager' ? [user.id] : []
-      )
-    : [];
+  const staffList = [];
   const sources = await getActiveSources();
   const statuses = await getActiveStatuses();
   res.render('leads/form', { title: 'New Lead', lead: null, customFields: [], customValues: {}, projects, staffList, sources, statuses });
@@ -563,12 +593,7 @@ router.get('/:id', requireAuth, async (req, res) => {
     const visit = await queryOne('SELECT * FROM lead_visits WHERE lead_id = ? ORDER BY id DESC LIMIT 1', [lead.id]);
     const timeline = await query('SELECT l.*, u.name as actor_name FROM lead_activity_logs l LEFT JOIN users u ON l.user_id = u.id WHERE l.lead_id = ? ORDER BY l.created_at DESC', [lead.id]);
 
-    const staffList = user.role !== 'staff' ? await query(
-      user.role === 'admin'
-        ? "SELECT id, name FROM users WHERE role = 'staff' AND status = 'active' ORDER BY name"
-        : "SELECT id, name FROM users WHERE role = 'staff' AND manager_id = ? AND status = 'active' ORDER BY name",
-      user.role === 'manager' ? [user.id] : []
-    ) : [];
+    const staffList = await getProjectStaff(user, lead.project_id);
 
     const statuses = await getActiveStatuses();
 
@@ -616,12 +641,7 @@ router.get('/:id/edit', requireAuth, async (req, res) => {
       }
     }
 
-    const staffList = user.role !== 'staff' ? await query(
-      user.role === 'admin'
-        ? "SELECT id, name FROM users WHERE role='staff' AND status='active' ORDER BY name"
-        : "SELECT id, name FROM users WHERE role='staff' AND manager_id=? AND status='active' ORDER BY name",
-      user.role === 'manager' ? [user.id] : []
-    ) : [];
+    const staffList = await getProjectStaff(user, lead.project_id);
     const sources = await getActiveSources();
     const statuses = await getActiveStatuses();
     const customFields = await query("SELECT * FROM lead_custom_fields WHERE project_id = ? AND status = 'active' ORDER BY sort_order, id", [lead.project_id]);

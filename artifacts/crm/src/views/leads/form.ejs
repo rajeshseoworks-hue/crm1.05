@@ -23,7 +23,7 @@
             </div>
             <div class="col-12 col-md-6">
               <label class="form-label">Project <span class="text-danger">*</span></label>
-              <select name="project_id" id="projectSelect" class="form-select" required onchange="loadCustomFields(this.value)">
+              <select name="project_id" id="projectSelect" class="form-select" required onchange="loadCustomFields(this.value); loadStaffForProject(this.value);">
                 <option value="">-- Select Project --</option>
                 <% projects.forEach(p => { %><option value="<%= p.id %>" <%= lead && lead.project_id == p.id ? 'selected' : '' %>><%= p.name %></option><% }); %>
               </select>
@@ -38,7 +38,7 @@
             <% if (user.role !== 'staff') { %>
             <div class="col-12 col-md-6">
               <label class="form-label">Assign To</label>
-              <select name="assigned_to" class="form-select">
+              <select name="assigned_to" id="assignedToSelect" class="form-select">
                 <option value="">-- Unassigned --</option>
                 <% staffList.forEach(s => { %><option value="<%= s.id %>" <%= lead && lead.assigned_to == s.id ? 'selected' : '' %>><%= s.name %></option><% }); %>
               </select>
@@ -109,6 +109,8 @@
 </div>
 
 <script>
+var _currentAssigned = '<%= lead && lead.assigned_to ? lead.assigned_to : "" %>';
+
 function loadCustomFields(projectId) {
   if (!projectId) { document.getElementById('dynamicFields') && (document.getElementById('dynamicFields').innerHTML = ''); return; }
   fetch('/leads/custom-fields/' + projectId)
@@ -134,4 +136,29 @@ function loadCustomFields(projectId) {
       container.innerHTML = html;
     });
 }
+
+function loadStaffForProject(projectId) {
+  var sel = document.getElementById('assignedToSelect');
+  if (!sel) return;
+  if (!projectId) {
+    sel.innerHTML = '<option value="">-- Select a project first --</option>';
+    return;
+  }
+  fetch('/leads/staff-for-project/' + projectId)
+    .then(function(r) { return r.json(); })
+    .then(function(staff) {
+      var html = '<option value="">-- Unassigned --</option>';
+      staff.forEach(function(s) {
+        var selected = String(s.id) === String(_currentAssigned) ? ' selected' : '';
+        html += '<option value="' + s.id + '"' + selected + '>' + s.name + '</option>';
+      });
+      if (!staff.length) html += '<option value="" disabled>No staff assigned to this project</option>';
+      sel.innerHTML = html;
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  var proj = document.getElementById('projectSelect');
+  if (proj && proj.value) loadStaffForProject(proj.value);
+});
 </script>
