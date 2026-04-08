@@ -24,8 +24,11 @@ router.get('/login', csrfProtection, (req, res) => {
   res.render('auth/login', { title: 'Login', csrfToken: req.csrfToken() });
 });
 
+const REMEMBER_ME_AGE = 30 * 24 * 60 * 60 * 1000;
+const DEFAULT_SESSION_AGE = 8 * 60 * 60 * 1000;
+
 router.post('/login', loginLimiter, csrfProtection, async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password, remember } = req.body;
   if (!email || !password) {
     req.flash('error', 'Email and password are required.');
     return res.redirect('/auth/login');
@@ -46,6 +49,7 @@ router.post('/login', loginLimiter, csrfProtection, async (req, res) => {
     }
     const userProjects = await query('SELECT project_id FROM user_projects WHERE user_id = ?', [user.id]);
     const project_ids = userProjects.map(r => r.project_id);
+    req.session.cookie.maxAge = remember ? REMEMBER_ME_AGE : DEFAULT_SESSION_AGE;
     req.session.user = {
       id: user.id,
       name: user.name,
