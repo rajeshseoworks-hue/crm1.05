@@ -48,13 +48,14 @@ async function authorizedLead(leadId, user) {
   return lead;
 }
 
-async function validateAssignment(managerId, staffId) {
-  if (!staffId) return true;
-  const staff = await queryOne(
+async function validateAssignment(managerId, assignedTo) {
+  if (!assignedTo) return true;
+  if (parseInt(managerId) === parseInt(assignedTo)) return true;
+  const user = await queryOne(
     "SELECT id FROM users WHERE id = ? AND manager_id = ? AND role = 'staff' AND status = 'active'",
-    [staffId, managerId]
+    [assignedTo, managerId]
   );
-  return !!staff;
+  return !!user;
 }
 
 const _cache = {};
@@ -87,26 +88,32 @@ async function getProjectStaff(user, projectId) {
   if (projectId) {
     if (user.role === 'admin') {
       return await query(
-        `SELECT u.id, u.name FROM users u
+        `SELECT u.id, u.name, u.role FROM users u
          JOIN user_projects up ON up.user_id = u.id AND up.project_id = ?
-         WHERE u.role = 'staff' AND u.status = 'active' ORDER BY u.name`,
+         WHERE u.role IN ('staff','manager') AND u.status = 'active' ORDER BY u.role DESC, u.name`,
         [projectId]
       );
     } else {
       return await query(
-        `SELECT u.id, u.name FROM users u
+        `SELECT u.id, u.name, u.role FROM users u
          JOIN user_projects up ON up.user_id = u.id AND up.project_id = ?
-         WHERE u.role = 'staff' AND u.manager_id = ? AND u.status = 'active' ORDER BY u.name`,
-        [projectId, user.id]
+         WHERE u.status = 'active' AND (
+           (u.role = 'staff' AND u.manager_id = ?) OR u.id = ?
+         ) ORDER BY u.role DESC, u.name`,
+        [projectId, user.id, user.id]
       );
     }
   }
-  return await query(
-    user.role === 'admin'
-      ? "SELECT id, name FROM users WHERE role='staff' AND status='active' ORDER BY name"
-      : "SELECT id, name FROM users WHERE role='staff' AND manager_id=? AND status='active' ORDER BY name",
-    user.role === 'manager' ? [user.id] : []
-  );
+  if (user.role === 'admin') {
+    return await query(
+      "SELECT id, name, role FROM users WHERE role IN ('staff','manager') AND status='active' ORDER BY role DESC, name"
+    );
+  } else {
+    return await query(
+      "SELECT id, name, role FROM users WHERE status='active' AND (id = ? OR (manager_id = ? AND role = 'staff')) ORDER BY role DESC, name",
+      [user.id, user.id]
+    );
+  }
 }
 
 router.get('/custom-fields/:projectId', requireAuth, async (req, res) => {
@@ -211,9 +218,9 @@ router.get('/', requireAuth, async (req, res) => {
 
     const staffList = user.role !== 'staff' ? await query(
       user.role === 'admin'
-        ? "SELECT id, name FROM users WHERE role = 'staff' AND status = 'active' ORDER BY name"
-        : "SELECT id, name FROM users WHERE role = 'staff' AND manager_id = ? AND status = 'active' ORDER BY name",
-      user.role === 'manager' ? [user.id] : []
+        ? "SELECT id, name, role FROM users WHERE role IN ('staff','manager') AND status = 'active' ORDER BY role DESC, name"
+        : "SELECT id, name, role FROM users WHERE status = 'active' AND (id = ? OR (manager_id = ? AND role = 'staff')) ORDER BY role DESC, name",
+      user.role === 'manager' ? [user.id, user.id] : []
     ) : [];
     const managers = user.role === 'admin' ? await query("SELECT id, name FROM users WHERE role = 'manager' AND status = 'active' ORDER BY name") : [];
     const sources = await getActiveSources();
@@ -258,8 +265,8 @@ router.get('/import', requireAuth, async (req, res) => {
   }
 
   const staffList = user.role === 'admin'
-    ? await query("SELECT id, name FROM users WHERE role='staff' AND status='active' ORDER BY name")
-    : await query("SELECT id, name FROM users WHERE role='staff' AND manager_id=? AND status='active' ORDER BY name", [user.id]);
+    ? await query("SELECT id, name, role FROM users WHERE role IN ('staff','manager') AND status='active' ORDER BY role DESC, name")
+    : await query("SELECT id, name, role FROM users WHERE status='active' AND (id = ? OR (manager_id = ? AND role = 'staff')) ORDER BY role DESC, name", [user.id, user.id]);
 
   const managers = user.role === 'admin'
     ? await query("SELECT id, name FROM users WHERE role='manager' AND status='active' ORDER BY name")

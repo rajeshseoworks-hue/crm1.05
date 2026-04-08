@@ -56,10 +56,10 @@ const currentPerPage = filters.per_page || '25';
       <% } %>
       <% if (user.role !== 'staff') { %>
       <div class="col-6 col-md-3 col-lg-2">
-        <label class="form-label mb-1">Staff</label>
+        <label class="form-label mb-1">Assigned To</label>
         <select name="assigned_to" class="form-select form-select-sm">
-          <option value="">All Staff</option>
-          <% staffList.forEach(s => { %><option value="<%= s.id %>" <%= filters.assigned_to == s.id ? 'selected' : '' %>><%= s.name %></option><% }); %>
+          <option value="">All</option>
+          <% staffList.forEach(s => { %><option value="<%= s.id %>" <%= filters.assigned_to == s.id ? 'selected' : '' %>><%= s.name %><%= s.role === 'manager' ? ' (Manager)' : '' %></option><% }); %>
         </select>
       </div>
       <% } %>
@@ -117,7 +117,7 @@ const currentPerPage = filters.per_page || '25';
         <div id="bulkAssignWrap" style="display:none;">
           <select name="assigned_to" class="form-select form-select-sm" style="width:auto; min-width:140px;">
             <option value="">- Unassigned -</option>
-            <% staffList.forEach(s => { %><option value="<%= s.id %>"><%= s.name %></option><% }); %>
+            <% staffList.forEach(s => { %><option value="<%= s.id %>"><%= s.name %><%= s.role === 'manager' ? ' (Manager)' : '' %></option><% }); %>
           </select>
         </div>
         <div id="bulkStatusWrap" style="display:none;">
@@ -369,7 +369,7 @@ const currentPerPage = filters.per_page || '25';
             <label class="form-label">Assign To</label>
             <select name="assigned_to" class="form-select">
               <option value="">- Unassigned -</option>
-              <% staffList.forEach(s => { %><option value="<%= s.id %>"><%= s.name %></option><% }); %>
+              <% staffList.forEach(s => { %><option value="<%= s.id %>"><%= s.name %><%= s.role === 'manager' ? ' (Manager)' : '' %></option><% }); %>
             </select>
           </div>
         </div>

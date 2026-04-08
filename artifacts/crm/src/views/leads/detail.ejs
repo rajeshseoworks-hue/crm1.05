@@ -243,7 +243,7 @@ const isStaff = user.role === 'staff';
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <select name="assigned_to" class="form-select form-select-sm mb-2">
             <option value="">-- Unassigned --</option>
-            <% staffList.forEach(s => { %><option value="<%= s.id %>" <%= lead.assigned_to == s.id ? 'selected' : '' %>><%= s.name %></option><% }); %>
+            <% staffList.forEach(s => { %><option value="<%= s.id %>" <%= lead.assigned_to == s.id ? 'selected' : '' %>><%= s.name %><%= s.role === 'manager' ? ' (Manager)' : '' %></option><% }); %>
           </select>
           <button type="submit" class="btn btn-sm btn-outline-primary w-100">Reassign (Primary)</button>
         </form>

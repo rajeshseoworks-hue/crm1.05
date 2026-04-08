@@ -40,7 +40,7 @@
               <label class="form-label">Assign To</label>
               <select name="assigned_to" id="assignedToSelect" class="form-select">
                 <option value="">-- Unassigned --</option>
-                <% staffList.forEach(s => { %><option value="<%= s.id %>" <%= lead && lead.assigned_to == s.id ? 'selected' : '' %>><%= s.name %></option><% }); %>
+                <% staffList.forEach(s => { %><option value="<%= s.id %>" <%= lead && lead.assigned_to == s.id ? 'selected' : '' %>><%= s.name %><%= s.role === 'manager' ? ' (Manager)' : '' %></option><% }); %>
               </select>
             </div>
             <% } %>
@@ -150,9 +150,9 @@ function loadStaffForProject(projectId) {
       var html = '<option value="">-- Unassigned --</option>';
       staff.forEach(function(s) {
         var selected = String(s.id) === String(_currentAssigned) ? ' selected' : '';
-        html += '<option value="' + s.id + '"' + selected + '>' + s.name + '</option>';
+        html += '<option value="' + s.id + '"' + selected + '>' + s.name + (s.role === 'manager' ? ' (Manager)' : '') + '</option>';
       });
-      if (!staff.length) html += '<option value="" disabled>No staff assigned to this project</option>';
+      if (!staff.length) html += '<option value="" disabled>No staff/managers assigned to this project</option>';
       sel.innerHTML = html;
     });
 }
