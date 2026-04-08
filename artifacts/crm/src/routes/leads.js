@@ -596,7 +596,26 @@ router.get('/:id', requireAuth, async (req, res) => {
     for (const v of cfValues) cfMap[v.field_id] = v.value;
 
     const visit = await queryOne('SELECT * FROM lead_visits WHERE lead_id = ? ORDER BY id DESC LIMIT 1', [lead.id]);
-    const timeline = await query('SELECT l.*, u.name as actor_name FROM lead_activity_logs l LEFT JOIN users u ON l.user_id = u.id WHERE l.lead_id = ? ORDER BY l.created_at DESC', [lead.id]);
+    let timeline;
+    if (user.role === 'staff') {
+      timeline = await query(
+        'SELECT l.*, u.name as actor_name FROM lead_activity_logs l LEFT JOIN users u ON l.user_id = u.id WHERE l.lead_id = ? AND l.user_id = ? ORDER BY l.created_at DESC',
+        [lead.id, user.id]
+      );
+    } else if (user.role === 'manager') {
+      timeline = await query(
+        `SELECT l.*, u.name as actor_name FROM lead_activity_logs l
+         LEFT JOIN users u ON l.user_id = u.id
+         WHERE l.lead_id = ? AND (l.user_id = ? OR u.manager_id = ?)
+         ORDER BY l.created_at DESC`,
+        [lead.id, user.id, user.id]
+      );
+    } else {
+      timeline = await query(
+        'SELECT l.*, u.name as actor_name FROM lead_activity_logs l LEFT JOIN users u ON l.user_id = u.id WHERE l.lead_id = ? ORDER BY l.created_at DESC',
+        [lead.id]
+      );
+    }
 
     const staffList = await getProjectStaff(user, lead.project_id);
 
