@@ -124,6 +124,10 @@ async function initDb() {
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
       `);
+      await query(`CREATE INDEX IF NOT EXISTS idx_lst_staff ON lead_staff_tracks(staff_id)`);
+      await query(`CREATE INDEX IF NOT EXISTS idx_lst_lead ON lead_staff_tracks(lead_id)`);
+      await query(`CREATE INDEX IF NOT EXISTS idx_ltl_lead ON lead_track_logs(lead_id)`);
+      await query(`CREATE INDEX IF NOT EXISTS idx_ltl_staff ON lead_track_logs(staff_id)`);
       console.log('lead_staff_tracks tables created.');
     }
 

@@ -5,6 +5,7 @@ const methodOverride = require('method-override');
 const path = require('path');
 const csrf = require('csurf');
 const ejs = require('ejs');
+const compression = require('compression');
 
 const authRoutes = require('./routes/auth');
 const dashboardRoutes = require('./routes/dashboard');
@@ -22,10 +23,14 @@ const webhooksRoutes = require('./routes/webhooks');
 
 const app = express();
 
+app.use(compression());
+
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
+if (process.env.NODE_ENV === 'production') {
+  app.set('view cache', true);
+}
 
-// Custom render that wraps content in layout (skip for auth views)
 const layoutPath = path.join(__dirname, 'views', 'layouts', 'main.ejs');
 app.use((req, res, next) => {
   const originalRender = res.render.bind(res);
@@ -53,7 +58,13 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.static(path.join(__dirname, '..', 'public')));
+const ONE_YEAR = 365 * 24 * 60 * 60 * 1000;
+app.use(express.static(path.join(__dirname, '..', 'public'), {
+  maxAge: process.env.NODE_ENV === 'production' ? ONE_YEAR : 0,
+  etag: true,
+  lastModified: true,
+}));
+
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 app.use('/api/webhook', webhooksRoutes);
@@ -118,20 +129,31 @@ app.use((req, res, next) => {
   });
 });
 
-app.use(async (req, res, next) => {
+app.use((req, res, next) => {
   if (req.session.user) {
-    try {
-      const { queryOne } = require('./db/connection');
-      const activeTpl = await queryOne(
-        'SELECT body FROM whatsapp_templates WHERE user_id = ? AND is_active = true LIMIT 1',
-        [req.session.user.id]
-      );
-      res.locals.waTemplateBody = activeTpl ? activeTpl.body : null;
-    } catch (e) {
-      res.locals.waTemplateBody = null;
+    const cached = req.session._waTpl;
+    const cacheAge = req.session._waTplAt ? (Date.now() - req.session._waTplAt) : Infinity;
+    if (cached !== undefined && cacheAge < 5 * 60 * 1000) {
+      res.locals.waTemplateBody = cached || null;
+      return next();
     }
+    const { queryOne } = require('./db/connection');
+    queryOne(
+      'SELECT body FROM whatsapp_templates WHERE user_id = ? AND is_active = true LIMIT 1',
+      [req.session.user.id]
+    ).then(activeTpl => {
+      const body = activeTpl ? activeTpl.body : null;
+      req.session._waTpl = body;
+      req.session._waTplAt = Date.now();
+      res.locals.waTemplateBody = body;
+      next();
+    }).catch(() => {
+      res.locals.waTemplateBody = null;
+      next();
+    });
+  } else {
+    next();
   }
-  next();
 });
 
 app.use('/dashboard', dashboardRoutes);

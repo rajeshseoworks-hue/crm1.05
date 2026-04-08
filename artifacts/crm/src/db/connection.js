@@ -30,8 +30,11 @@ function getPool() {
       user: process.env.DB_USER || 'root',
       password: process.env.DB_PASSWORD || '',
       waitForConnections: true,
-      connectionLimit: 10,
-      timezone: '+00:00'
+      connectionLimit: parseInt(process.env.DB_POOL_SIZE || '25'),
+      queueLimit: 0,
+      timezone: '+00:00',
+      enableKeepAlive: true,
+      keepAliveInitialDelay: 10000,
     });
     _pool._isPostgres = false;
   }

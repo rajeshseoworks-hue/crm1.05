@@ -57,12 +57,24 @@ async function validateAssignment(managerId, staffId) {
   return !!staff;
 }
 
+const _cache = {};
+function getCached(key, ttlMs, fetcher) {
+  const now = Date.now();
+  if (_cache[key] && now - _cache[key].at < ttlMs) return Promise.resolve(_cache[key].val);
+  return fetcher().then(val => { _cache[key] = { val, at: now }; return val; });
+}
+function clearCache(key) { delete _cache[key]; }
+
 async function getActiveStatuses() {
-  return query("SELECT name, color FROM lead_statuses WHERE status = 'active' ORDER BY sort_order, id");
+  return getCached('statuses', 5 * 60 * 1000, () =>
+    query("SELECT name, color FROM lead_statuses WHERE status = 'active' ORDER BY sort_order, id")
+  );
 }
 
 async function getActiveSources() {
-  return query("SELECT name FROM lead_sources WHERE status = 'active' ORDER BY name");
+  return getCached('sources', 5 * 60 * 1000, () =>
+    query("SELECT name FROM lead_sources WHERE status = 'active' ORDER BY name")
+  );
 }
 
 function getUserProjects(user) {

@@ -38,6 +38,7 @@ router.post('/', requireAuth, async (req, res) => {
     'INSERT INTO whatsapp_templates (user_id, name, body, is_active) VALUES (?, ?, ?, ?)',
     [req.session.user.id, name.trim(), body.trim(), is_active === '1']
   );
+  delete req.session._waTpl; delete req.session._waTplAt;
   req.flash('success', 'Template saved.');
   res.redirect('/wa-templates');
 });
@@ -63,6 +64,7 @@ router.post('/:id/update', requireAuth, async (req, res) => {
     'UPDATE whatsapp_templates SET name = ?, body = ?, is_active = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ?',
     [name.trim(), body.trim(), is_active === '1', req.params.id, req.session.user.id]
   );
+  delete req.session._waTpl; delete req.session._waTplAt;
   req.flash('success', 'Template updated.');
   res.redirect('/wa-templates');
 });
@@ -78,6 +80,7 @@ router.post('/:id/set-active', requireAuth, async (req, res) => {
   }
   await execute('UPDATE whatsapp_templates SET is_active = false WHERE user_id = ?', [req.session.user.id]);
   await execute('UPDATE whatsapp_templates SET is_active = true WHERE id = ? AND user_id = ?', [req.params.id, req.session.user.id]);
+  delete req.session._waTpl; delete req.session._waTplAt;
   req.flash('success', 'Template set as active.');
   res.redirect('/wa-templates');
 });
@@ -87,6 +90,7 @@ router.post('/:id/delete', requireAuth, async (req, res) => {
     'DELETE FROM whatsapp_templates WHERE id = ? AND user_id = ?',
     [req.params.id, req.session.user.id]
   );
+  delete req.session._waTpl; delete req.session._waTplAt;
   req.flash('success', 'Template deleted.');
   res.redirect('/wa-templates');
 });
