@@ -6,3 +6,9 @@ id = "RiZj9liSrCA87FM3g4LVO"
 uri = "file://leadslms-production.zip"
 type = "unspecified"
 title = "LeadsLMS — Hostinger Production Package"
+
+[[outputs]]
+id = "PToXSrRyHl2aorWZtI_cY"
+uri = "file://leadslms_production.zip"
+type = "unspecified"
+title = "LeadsLMS — Production Package (Hostinger)"
