@@ -35,7 +35,12 @@ function buildLeadScope(user) {
 async function authorizedLead(leadId, user) {
   const lead = await queryOne('SELECT l.* FROM leads l WHERE l.id = ?', [leadId]);
   if (!lead) return null;
-  if (user.role === 'staff' && lead.assigned_to !== user.id) return false;
+  if (user.role === 'staff') {
+    if (lead.assigned_to !== user.id) {
+      const track = await queryOne('SELECT id FROM lead_staff_tracks WHERE lead_id = ? AND staff_id = ?', [leadId, user.id]);
+      if (!track) return false;
+    }
+  }
   if (user.role === 'manager') {
     const pids = user.project_ids && user.project_ids.length ? user.project_ids : (user.project_id ? [user.project_id] : []);
     if (!pids.includes(lead.project_id)) return false;
