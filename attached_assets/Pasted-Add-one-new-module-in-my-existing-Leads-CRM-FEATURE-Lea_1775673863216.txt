@@ -1,0 +1,300 @@
+Add one new module in my existing Leads CRM:
+
+FEATURE:
+Lead Source Integrations Module
+
+MAIN GOAL:
+I want my CRM to support integrations for these lead sources and response channels:
+
+1. Facebook Lead Ads
+2. 99acres
+3. MagicBricks
+4. Housing
+5. WhatsApp Business API responses
+
+Purpose:
+All incoming leads and replies from these sources should come into the CRM in a structured way, so my sales team can manage everything from one panel.
+
+IMPORTANT:
+- Do not rebuild the CRM
+- Do not create a heavy system
+- Do not add extra modules outside this concept
+- Do not add complex marketing automation
+- Do not add unnecessary real-time systems
+- Keep this integration module lightweight, modular, and future-safe
+
+==================================================
+1. INTEGRATION CONCEPT
+==================================================
+
+Create an “Integrations” section in the CRM where admin can connect and manage external lead sources.
+
+Each integration should work as a source connector.
+
+The CRM should support connecting these sources:
+- Facebook Lead Ads
+- 99acres
+- MagicBricks
+- Housing
+- WhatsApp Business API responses
+
+Every integration should have its own connection settings and status.
+
+Possible statuses:
+- Connected
+- Not Connected
+- Error
+- Disabled
+
+==================================================
+2. MAIN PURPOSE OF EACH INTEGRATION
+==================================================
+
+A) Facebook Lead Ads
+- Pull or receive new leads from Facebook forms
+- Save those leads directly into CRM
+- Map campaign/form data into CRM lead fields
+- Assign project/source properly
+
+B) 99acres
+- Receive or import property enquiry leads from 99acres
+- Save them into CRM as leads
+- Mark source as 99acres
+
+C) MagicBricks
+- Receive or import property enquiry leads from MagicBricks
+- Save them into CRM as leads
+- Mark source as MagicBricks
+
+D) Housing
+- Receive or import property enquiry leads from Housing
+- Save them into CRM as leads
+- Mark source as Housing
+
+E) WhatsApp Business API responses
+- When a user replies through WhatsApp Business API conversations, those response events should be captured in CRM
+- CRM should link reply with matching lead if possible by phone number
+- It should record that a response came from WhatsApp
+- It can optionally store last response text if simple
+- Do not build full chat inbox unless already existing
+- Focus only on response integration concept
+
+==================================================
+3. COMMON INTEGRATION LOGIC
+==================================================
+
+For every connected source, incoming lead data should enter the CRM in a standard format.
+
+At minimum, CRM should try to capture:
+- Lead Name
+- Phone Number
+- Source
+- Project
+- Message / Requirement if available
+- Campaign / Form name if available
+- Lead Date/Time
+- Raw source reference if available
+
+All integrations should ultimately create or update lead records inside the same CRM lead management system.
+
+==================================================
+4. SOURCE MAPPING LOGIC
+==================================================
+
+Each integration should support mapping incoming data to CRM structure.
+
+Required mapping concept:
+- Source name
+- Project selection
+- Lead fields mapping
+- Default assigned manager or team if needed
+- Status for new incoming leads (default = New Lead)
+
+Example:
+Facebook form “Paradise Plaza Studio Campaign” → mapped to project “Paradise Plaza”
+99acres enquiry from plot listing → mapped to project “Royal Paradise Plots”
+
+This mapping should be manageable from admin side.
+
+==================================================
+5. PROJECT ASSIGNMENT RULE
+==================================================
+
+Every incoming lead from any integration should be linked to a project.
+
+Admin should be able to define:
+- which source/campaign/form/listing belongs to which project
+- optional default assignment rule
+- optional default manager/team
+
+If no project mapping is found:
+- lead should still be saved
+- source should be marked properly
+- it can go into unassigned / default lead bucket if needed
+
+==================================================
+6. DEDUPLICATION CONCEPT
+==================================================
+
+If a lead comes multiple times from same or different sources using same phone number, CRM should have basic duplicate handling.
+
+Simple duplicate logic:
+- Check phone number
+- If same number already exists, do not create blind duplicate without logic
+- Either:
+  1. update existing lead activity/source history
+  OR
+  2. create controlled duplicate flag
+
+Preferred concept:
+- same phone number = same lead record
+- add source activity/history entry that lead also came from another source
+
+Keep this simple and lightweight.
+
+==================================================
+7. ACTIVITY / SOURCE HISTORY
+==================================================
+
+Whenever a lead comes from any integration, CRM should record source activity.
+
+Example:
+- Lead received from Facebook Lead Ads
+- Lead enquiry received from 99acres
+- WhatsApp response received
+- MagicBricks enquiry synced
+
+This should appear in lead history/activity log.
+
+==================================================
+8. WHATSAPP BUSINESS API RESPONSE INTEGRATION CONCEPT
+==================================================
+
+This is specifically for responses, not full message engine.
+
+Required concept:
+- If a customer replies on WhatsApp Business API side, CRM should capture that response event
+- Match that reply by phone number with an existing lead if possible
+- Update lead activity/history
+- Optionally update:
+  - last response message
+  - last response date/time
+  - response received flag
+
+If no matching lead exists:
+- system may create new lead or save as unmatched inbound response, depending on existing CRM logic
+- keep it simple
+
+DO NOT ADD:
+- full live chat system
+- chatbot engine
+- bulk sending
+- campaign broadcasting
+- heavy conversation center
+
+This feature is only for syncing WhatsApp replies/responses into CRM lead context.
+
+==================================================
+9. INTEGRATION MODULE ACCESS
+==================================================
+
+Access rules:
+- Admin manages integrations
+- Manager and Staff do not configure integrations
+- Manager/Staff only see resulting leads in CRM
+- If needed, manager/admin can see lead source and source history
+
+==================================================
+10. REQUIRED INTEGRATION SETTINGS CONCEPT
+==================================================
+
+Each connector should have basic settings like:
+- integration enable/disable
+- connection status
+- credentials/config storage
+- mapping configuration
+- test/sync option if needed
+- error log or last sync status if simple
+
+Do not overbuild this.
+Keep settings modular per source.
+
+==================================================
+11. ERROR / FAILURE HANDLING CONCEPT
+==================================================
+
+If integration fails:
+- do not break CRM
+- mark connector status properly
+- store last error / sync status if possible
+- keep failure isolated to that source only
+
+==================================================
+12. DATA STORAGE CONCEPT
+==================================================
+
+Add a clean internal structure for:
+- connected integrations
+- integration settings
+- source mappings
+- sync logs or event logs
+- raw source reference if needed
+
+Do not create unnecessary complexity.
+
+==================================================
+13. LEAD SOURCE OPTIONS
+==================================================
+
+System should now officially support these lead sources:
+- Facebook Lead Ads
+- 99acres
+- MagicBricks
+- Housing
+- WhatsApp Business API
+- Existing sources already in CRM should remain unchanged
+
+==================================================
+14. FUTURE SAFE BUT LIGHTWEIGHT
+==================================================
+
+Build this integration module in a way that:
+- new lead sources can be added later
+- current CRM performance remains stable
+- no unnecessary heavy architecture is introduced
+
+Do not make this enterprise-heavy.
+Do not add queues, sockets, or real-time engines unless absolutely required.
+Keep it simple and modular.
+
+==================================================
+15. WHAT I WANT IMPLEMENTED
+==================================================
+
+I want the CRM to have:
+- an Integrations module
+- connectors for Facebook, 99acres, MagicBricks, Housing, WhatsApp Business API responses
+- source-to-project mapping logic
+- lead creation/update from integrations
+- duplicate checking by phone number
+- source history/activity logging
+- simple admin control for connection/configuration status
+
+==================================================
+16. WHAT NOT TO ADD
+==================================================
+
+Do not add:
+- full conversation inbox unless already existing
+- full chatbot system
+- broadcast engine
+- campaign engine
+- bulk importer outside integration need
+- heavy automation workflows
+- AI lead scoring
+- advanced analytics
+- unnecessary redesign of current CRM
+
+Only build the integration concept required above into the current CRM.
+
+Please implement only this feature set in the existing CRM.
