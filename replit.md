@@ -1,54 +1,193 @@
 # LeadsLMS — Real Estate Lead Management System
 
 ## Overview
-LeadsLMS is a production-ready CRM designed for real estate lead management. It handles lead tracking, follow-ups, site visit scheduling, and performance reporting across multiple real estate projects. The system supports role-based access for Admins, Managers, and Staff, includes bulk lead import functionality, and generates auto-reports. Its primary purpose is to streamline lead management for real estate businesses, improving conversion rates and operational efficiency.
+LeadsLMS is a production-ready CRM designed for real estate lead management. It handles lead tracking, follow-ups, site visit scheduling, and performance reporting across multiple real estate projects. The system supports role-based access for Admins, Managers, and Staff, includes bulk lead import functionality, webhook integrations, WhatsApp messaging templates, and auto-reports. Its primary purpose is to streamline lead management for real estate businesses, improving conversion rates and operational efficiency.
 
 ## User Preferences
-I prefer simple language. I want iterative development. Ask before making major changes.
+- Prefer simple, non-technical language in communication.
+- Iterative development — ask before making major/destructive changes.
+- The app must work in both development (PostgreSQL on Replit) and production (MySQL 8 on Hostinger shared hosting).
 
-## System Architecture
-LeadsLMS is a standalone Node.js application built with Express 4, utilizing server-rendered EJS templates and Bootstrap 5 for the UI. It runs on Node.js 24 (CommonJS).
+---
 
-**UI/UX Decisions:**
-- **Templating:** EJS for server-side rendering, using a master `main.ejs` layout for authenticated pages.
-- **Styling:** Bootstrap 5.3 + Bootstrap Icons for responsive design. The Inter font is used.
-- **Mobile Responsiveness:** Features a dedicated mobile UI with a bottom navigation bar, slide-out sidebar, enlarged stat cards, and dynamic table-to-card views based on screen size (`.desktop-table` for >=992px, `.mobile-lead-card` for <992px).
-- **Branding:** LeadsLMS.com, with a brand logo at `public/img/logo.png`.
-- **Login Page:** Premium dark theme.
+## Project Structure (pnpm Monorepo)
 
-**Technical Implementations & Feature Specifications:**
-- **Authentication & Authorization:** `express-session` and `bcryptjs` for secure authentication. Role-based access control (Admin, Manager, Staff) is enforced via middleware (`src/middleware/auth.js`), restricting features based on user roles (e.g., Admins manage all, Managers handle their projects, Staff manage assigned leads).
-- **Lead Management:**
-    - **CRUD Operations:** Full lead lifecycle management (create, read, update, delete).
-    - **Bulk Import:** Supports CSV/Excel (`.csv`, `.xlsx`, `.xls`) file uploads up to 5MB, with smart column detection and error reporting for skipped rows. CSRF protection for multipart forms is handled via query strings.
-    - **Lead Detail & Timeline:** Comprehensive lead view with activity logs, remarks, and dynamic custom fields. Includes click-to-call/WhatsApp integration and visit scheduling.
-    - **Lead Statuses:** Customizable via admin settings. Default pipeline: `New Lead`, `Contacted`, `Interested`, `Not Interested`, `HOT Client`, `Visit Planned`, `Visit Done`, `Booked`. Stored in `lead_statuses` table with color keys and sort order.
-- **Project Management:** Admins can create, edit, and toggle the status of real estate projects.
-- **User Management:** Admins can manage all users (create, edit, toggle status). Managers can view their team members. Users can be assigned to multiple projects via `user_projects` junction table (checkbox selection on user form).
-- **Custom Fields:** Admins can define dynamic custom fields per project, with various field types (text, select, number, textarea) and JSON options for dropdowns.
-- **Reporting:**
-    - **Dashboard:** Redesigned for all roles. Top section shows "All Leads Overview" stat cards (total leads, per-status counts, today/due follow-ups). Below that, "Project Overview" shows per-project cards with status breakdowns + 5 due/today follow-up leads inline. All roles (admin/manager/staff) see project cards for their assigned projects. Global "All Due & Today's Follow-ups" table at the bottom. Optimized with grouped aggregation queries (no N+1).
-    - **Performance Reports:** Includes "My Performance" (individual metrics), "Team Report" (manager's team performance), and "Admin Report" (organization-wide metrics).
-- **Admin Settings:** Customizable lead statuses (`/statuses`) and lead sources (`/sources`) with CRUD, sort order, color keys, and active/inactive toggle. Sidebar links under "Settings" section.
-- **WhatsApp Templates:** Staff-wise WhatsApp message template system. Each user can save up to 10 personal templates with placeholders (`{name}`, `{phone}`, `{project}`, `{status}`, `{assigned_to}`). One template can be set as active/default per user. When clicking any WhatsApp button on leads, the active template's placeholders are replaced with lead data and pre-filled into the WhatsApp message. Managed at `/wa-templates`. Falls back to plain WhatsApp link if no active template.
-- **Database Schema:** Eleven core tables: `users`, `projects`, `leads`, `lead_sources`, `lead_statuses`, `lead_custom_fields`, `lead_custom_field_values`, `lead_activity_logs`, `lead_visits`, `user_projects`, and `whatsapp_templates`.
-- **Auto-Initialization:** On startup, `src/index.js` checks for database schema and seeds default data (5 projects, 5 lead sources, 16 users, 30 sample leads, custom fields, and activity logs) if the database is empty, ensuring a ready-to-use system on first deployment.
-- **PWA / Installable Web App:** The CRM is configured as a Progressive Web App for mobile and desktop install. Includes `public/manifest.json` (app name, icons, standalone display), `public/sw.js` (service worker caching only static assets like images — no dynamic CRM data caching), `public/offline.html` (offline fallback page), and app icons (`icon-192.png`, `icon-512.png`, `apple-touch-icon.png`). An "Install App" button appears in the sidebar when the browser supports install prompts. Apple meta tags enable iOS home screen install.
-- **CSRF Handling:** Uses `csurf` middleware; tokens are included in all POST forms and passed via query string for multipart uploads.
-- **Activity Logging:** A detailed audit trail of lead actions is maintained in `lead_activity_logs` and displayed on the lead detail page timeline.
+```
+workspace/
+├── artifacts/
+│   ├── crm/                    # Main CRM web app (Node.js + Express + EJS)
+│   ├── api-server/             # Modern TypeScript REST API (Express 5 + Drizzle ORM)
+│   └── mockup-sandbox/         # UI design sandbox (React 19 + Vite + Tailwind 4)
+├── lib/
+│   ├── db/                     # Shared Drizzle ORM schema + Zod types
+│   ├── api-spec/               # OpenAPI 3.1 spec + Orval codegen config
+│   ├── api-zod/                # Auto-generated Zod schemas (from openapi.yaml)
+│   └── api-client-react/       # Auto-generated TanStack Query hooks (from openapi.yaml)
+├── pnpm-workspace.yaml
+└── replit.md
+```
+
+---
+
+## Artifacts
+
+### 1. CRM App (`artifacts/crm`) — Primary Application
+- **Preview path:** `/`
+- **Port:** Uses `PORT` env var (default 3000)
+- **Entry point:** `artifacts/crm/src/index.js`
+- **Tech stack:** Node.js 24, Express 4, EJS templates, Bootstrap 5.3, Bootstrap Icons, jQuery (minimal), bcryptjs, express-session, csurf, multer, csv-parse, xlsx
+- **Rendering:** Server-side (EJS). Layout at `src/views/layouts/main.ejs`.
+- **Database adapter:** `src/db/connection.js` — custom dual-mode adapter that auto-detects environment and translates MySQL-style queries to PostgreSQL syntax (handles `INSERT IGNORE`, date functions, etc.)
+
+**Key Routes:**
+| File | Route prefix | Purpose |
+|---|---|---|
+| `src/routes/auth.js` | `/` | Login, logout, session |
+| `src/routes/dashboard.js` | `/dashboard` | Main dashboard (all roles) |
+| `src/routes/leads.js` | `/leads` | Full lead CRUD, import, detail |
+| `src/routes/users.js` | `/users` | User management (admin/manager) |
+| `src/routes/projects.js` | `/projects` | Project management (admin) |
+| `src/routes/customFields.js` | `/custom-fields` | Custom field management (admin) |
+| `src/routes/statuses.js` | `/statuses` | Lead status management (admin) |
+| `src/routes/sources.js` | `/sources` | Lead source management (admin) |
+| `src/routes/reports.js` | `/reports` | Performance reports |
+| `src/routes/profile.js` | `/profile` | User profile |
+| `src/routes/waTemplates.js` | `/wa-templates` | WhatsApp message templates |
+| `src/routes/webhooks.js` | `/api/webhook/:source` | External lead intake |
+| `src/routes/integrations.js` | `/integrations` | Webhook/integration management |
+
+**Database Schema (11 tables):**
+- `users` — accounts with roles (admin, manager, staff)
+- `projects` — real estate projects
+- `leads` — core lead records
+- `lead_sources` — where leads came from
+- `lead_statuses` — configurable pipeline statuses with colors
+- `lead_custom_fields` — per-project dynamic field definitions
+- `lead_custom_field_values` — field values per lead
+- `lead_activity_logs` — full audit trail
+- `lead_visits` — site visit scheduling/tracking
+- `user_projects` — junction: user ↔ project assignments
+- `whatsapp_templates` — per-user WhatsApp message templates
+
+**SQL Migration Files:**
+- `artifacts/crm/schema.sql` — MySQL version (production on Hostinger)
+- `artifacts/crm/schema_pg.sql` — PostgreSQL version (Replit dev)
+
+**Auto-Initialization:** On first startup, `src/index.js` detects an empty DB and seeds: 5 projects, 5 lead sources, 16 users (including admin/manager/staff), 30 sample leads, custom fields, and activity logs.
+
+---
+
+### 2. API Server (`artifacts/api-server`) — Modern API Layer
+- **Preview path:** `/api`
+- **Port:** Uses `PORT` env var
+- **Entry point:** `artifacts/api-server/src/index.ts`
+- **Tech stack:** TypeScript, Express 5, Pino (structured logging), Drizzle ORM, Zod
+- **Role:** Newer REST API tier intended to augment or replace legacy CRM backend. Uses shared `lib/db` schema and `lib/api-zod` for type-safe validation.
+
+---
+
+### 3. Mockup Sandbox (`artifacts/mockup-sandbox`) — UI Development Environment
+- **Preview path:** `/__mockup`
+- **Tech stack:** React 19, Vite, Tailwind CSS 4, Radix UI, Lucide Icons, Framer Motion
+- **Role:** Isolated environment for prototyping and comparing UI component designs before integrating them into the main app.
+
+---
+
+## Shared Libraries (`lib/`)
+
+| Library | Purpose |
+|---|---|
+| `lib/db` | Drizzle ORM schema definitions + Zod types shared by api-server and mockup sandbox |
+| `lib/api-spec` | `openapi.yaml` — single source of truth for the REST API; Orval config for codegen |
+| `lib/api-zod` | Auto-generated Zod validation schemas from openapi.yaml |
+| `lib/api-client-react` | Auto-generated TanStack Query hooks for the React frontend |
+
+Run `pnpm run codegen` from root to regenerate `api-zod` and `api-client-react` from the OpenAPI spec.
+
+---
+
+## Features
+
+### Role-Based Access Control (RBAC)
+- **Admin:** Full access — manage projects, users, statuses, sources, custom fields, all leads, reports
+- **Manager:** Manages their assigned projects and team leads; can see team reports
+- **Staff:** Manages only leads assigned to them; personal performance view
+
+### Lead Management
+- Full CRUD with status pipeline
+- CSV/Excel bulk import (up to 5MB) with smart column detection and error reporting
+- CSRF protection on multipart forms via query string
+- Custom fields per project (text, select, number, textarea)
+- Activity timeline on every lead
+
+### Follow-up Tracking
+- `next_followup_date` field on leads
+- Dashboard filters: Due Today, Due Tomorrow, Overdue
+- Project-level cards showing 5 upcoming follow-ups inline
+
+### WhatsApp Integration
+- Per-user message templates with placeholders: `{name}`, `{phone}`, `{project}`, `{status}`, `{assigned_to}`
+- Up to 10 templates per user; one set as active/default
+- Placeholders auto-filled when clicking WhatsApp button on any lead
+- Managed at `/wa-templates`
+
+### Webhooks / Integrations
+- Endpoint: `POST /api/webhook/:source`
+- Accepts external lead data (e.g. from WhatsApp Business API, Facebook Ads)
+- Managed through `/integrations` admin panel
+
+### Reporting
+- Dashboard: Per-project cards with status breakdowns + due follow-ups (optimized with grouped aggregation — no N+1 queries)
+- My Performance report
+- Team Report (manager-level)
+- Admin Report (org-wide)
+
+### PWA / Installable App
+- `public/manifest.json` — app metadata and icons for install prompt
+- `public/sw.js` — service worker caching static assets only (no dynamic CRM data cached)
+- `public/offline.html` — offline fallback
+- "Install App" button in sidebar when browser supports it
+- Apple meta tags for iOS home screen install
+
+---
 
 ## External Dependencies
 
--   **Runtime:** Node.js 24
--   **Web Framework:** Express 4
--   **Templating:** EJS
--   **CSS Framework:** Bootstrap 5.3 + Bootstrap Icons
--   **Font:** Inter (Google Fonts)
--   **Database:**
-    -   Development: PostgreSQL (Replit built-in)
-    -   Production: MySQL 8 (Hostinger shared hosting)
--   **Authentication:** `express-session`, `bcryptjs`
--   **Security:** `csurf` (CSRF protection)
--   **File Upload:** `multer`
--   **Import Parsing:** `csv-parse`, `xlsx`
--   **Database Adapter:** Custom `src/db/connection.js` for dual MySQL/PostgreSQL compatibility.
+| Category | Package/Tool |
+|---|---|
+| Runtime | Node.js 24 |
+| Web framework (CRM) | Express 4 |
+| Web framework (API) | Express 5 |
+| Templating | EJS |
+| CSS framework | Bootstrap 5.3 + Bootstrap Icons |
+| Font | Inter (Google Fonts) |
+| DB (dev) | PostgreSQL (Replit built-in) |
+| DB (prod) | MySQL 8 (Hostinger) |
+| ORM (API server) | Drizzle ORM |
+| Authentication | express-session, bcryptjs |
+| Security | csurf (CSRF protection) |
+| File upload | multer |
+| Import parsing | csv-parse, xlsx |
+| Logging (API) | Pino |
+| Validation | Zod |
+| UI (sandbox) | React 19, Tailwind CSS 4, Radix UI, Framer Motion, Lucide Icons |
+| API codegen | Orval (OpenAPI → Zod + TanStack Query) |
+
+---
+
+## Workflows
+
+| Workflow | Status | Command |
+|---|---|---|
+| `artifacts/crm: Real Estate CRM` | Running | `node src/index.js` |
+| `artifacts/api-server: API Server` | Running | `tsx src/index.ts` |
+| `artifacts/mockup-sandbox: Component Preview Server` | On-demand | `vite` |
+
+---
+
+## Known Architecture Notes
+- The CRM app uses a **custom DB adapter** (`src/db/connection.js`) that makes the same query code work against both MySQL (production) and PostgreSQL (development). This is critical — do not bypass it with direct pg/mysql calls.
+- The `api-server` uses **Drizzle ORM** against the shared `lib/db` schema for type-safe queries.
+- The OpenAPI spec in `lib/api-spec/openapi.yaml` is the **single source of truth** for the REST API. Always update the spec first, then run codegen to regenerate client code.
+- Auto-initialization seeds demo data on first run — this only fires when the database is empty.
+- CSRF tokens must be passed via query string for multipart file upload forms (multer consumes the body before csurf can read it).
