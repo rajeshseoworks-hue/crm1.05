@@ -109,9 +109,7 @@ async function execute(sql, params = []) {
     if (pool._isPostgres) {
       let pgSql = adaptedSql;
       if (/^\s*INSERT/i.test(pgSql) && !/RETURNING/i.test(pgSql)) {
-        // Add RETURNING id before ON CONFLICT if present, else at end
-        pgSql = pgSql.replace(/\s*ON CONFLICT.*$/i, (conflict) => ` RETURNING id${conflict}`);
-        if (!/RETURNING/i.test(pgSql)) pgSql = pgSql + ' RETURNING id';
+        pgSql = pgSql.trimEnd().replace(/;?\s*$/, '') + ' RETURNING id';
       }
       const result = await pool.query(pgSql, params);
       const insertId = result.rows && result.rows[0] ? result.rows[0].id : null;
