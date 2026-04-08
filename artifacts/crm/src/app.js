@@ -27,6 +27,7 @@ const app = express();
 
 app.use(compression());
 
+const isProd = process.env.NODE_ENV === 'production';
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
@@ -41,13 +42,14 @@ app.use(helmet({
       objectSrc: ["'none'"],
       baseUri: ["'self'"],
       formAction: ["'self'"],
+      frameAncestors: isProd ? ["'self'"] : ["*"],
     },
   },
   crossOriginEmbedderPolicy: false,
-  frameguard: process.env.NODE_ENV === 'production' ? { action: 'sameorigin' } : false,
-  hsts: process.env.NODE_ENV === 'production'
-    ? { maxAge: 31536000, includeSubDomains: true }
-    : false,
+  crossOriginOpenerPolicy: false,
+  crossOriginResourcePolicy: false,
+  frameguard: isProd ? { action: 'sameorigin' } : false,
+  hsts: isProd ? { maxAge: 31536000, includeSubDomains: true } : false,
 }));
 
 app.set('view engine', 'ejs');
