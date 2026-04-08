@@ -26,7 +26,10 @@ function buildLeadScope(user) {
     const placeholders = pids.map(() => '?').join(',');
     return { where: `l.project_id IN (${placeholders})`, params: [...pids] };
   }
-  return { where: 'l.assigned_to = ?', params: [user.id] };
+  return {
+    where: '(l.assigned_to = ? OR EXISTS (SELECT 1 FROM lead_staff_tracks lst WHERE lst.lead_id = l.id AND lst.staff_id = ?))',
+    params: [user.id, user.id]
+  };
 }
 
 async function authorizedLead(leadId, user) {
@@ -117,12 +120,23 @@ router.get('/', requireAuth, async (req, res) => {
     const total = parseInt(countRow[0].cnt);
     const totalPages = Math.ceil(total / limit);
 
+    const isStaff = user.role === 'staff';
+    const staffId = parseInt(user.id);
+    const trackJoin = isStaff ? `LEFT JOIN lead_staff_tracks my_track ON my_track.lead_id = l.id AND my_track.staff_id = ${staffId}` : '';
+    const statusCol = isStaff ? 'COALESCE(my_track.status, l.status) as status' : 'l.status';
+    const followupCol = isStaff ? 'COALESCE(my_track.next_followup_date, l.next_followup_date) as next_followup_date' : 'l.next_followup_date';
+    const remarkCol = isStaff ? 'COALESCE(my_track.last_remark, l.last_remark) as last_remark' : 'l.last_remark';
+    const trackCols = isStaff ? ', CASE WHEN my_track.id IS NOT NULL THEN 1 ELSE 0 END as has_track' : ', 0 as has_track';
+    const multiTrackCol = !isStaff ? ', (SELECT COUNT(*) FROM lead_staff_tracks tct WHERE tct.lead_id = l.id) as track_count' : ', 0 as track_count';
+
     const leads = await query(`
-      SELECT l.id, l.full_name, l.mobile, l.status, l.source, l.next_followup_date, l.created_at,
-             l.last_remark, l.assigned_to, p.name as project_name, u.name as assigned_name
+      SELECT l.id, l.full_name, l.mobile, ${statusCol}, l.source, ${followupCol}, l.created_at,
+             ${remarkCol}, l.assigned_to, p.name as project_name, u.name as assigned_name
+             ${trackCols} ${multiTrackCol}
       FROM leads l
       LEFT JOIN projects p ON l.project_id = p.id
       LEFT JOIN users u ON l.assigned_to = u.id
+      ${trackJoin}
       WHERE ${whereStr}
       ORDER BY l.created_at DESC
       LIMIT ? OFFSET ?
@@ -558,7 +572,24 @@ router.get('/:id', requireAuth, async (req, res) => {
 
     const statuses = await getActiveStatuses();
 
-    res.render('leads/detail', { title: `Lead: ${fullLead.full_name}`, lead: fullLead, customFields, cfMap, visit, timeline, staffList, statuses });
+    let staffTrack = null;
+    if (user.role === 'staff') {
+      staffTrack = await queryOne('SELECT * FROM lead_staff_tracks WHERE lead_id = ? AND staff_id = ?', [lead.id, user.id]);
+    }
+
+    let allStaffTracks = [];
+    if (user.role !== 'staff') {
+      allStaffTracks = await query(
+        `SELECT lst.*, u.name as staff_name, ab.name as assigned_by_name
+         FROM lead_staff_tracks lst
+         LEFT JOIN users u ON lst.staff_id = u.id
+         LEFT JOIN users ab ON lst.assigned_by = ab.id
+         WHERE lst.lead_id = ? ORDER BY lst.assigned_at`,
+        [lead.id]
+      );
+    }
+
+    res.render('leads/detail', { title: `Lead: ${fullLead.full_name}`, lead: fullLead, customFields, cfMap, visit, timeline, staffList, statuses, staffTrack, allStaffTracks });
   } catch (err) {
     console.error('Lead detail error:', err);
     req.flash('error', 'Failed to load lead.');
@@ -680,6 +711,18 @@ router.post('/:id/remark', requireAuth, async (req, res) => {
   try {
     const lead = await authorizedLead(leadId, user);
     if (!lead) { req.flash('error', lead === null ? 'Lead not found.' : 'Access denied.'); return res.redirect('/leads'); }
+
+    if (user.role === 'staff') {
+      const track = await queryOne('SELECT id FROM lead_staff_tracks WHERE lead_id = ? AND staff_id = ?', [leadId, user.id]);
+      if (track) {
+        await execute('UPDATE lead_staff_tracks SET last_remark = ?, first_actioned_at = COALESCE(first_actioned_at, NOW()), updated_at = NOW() WHERE id = ?', [remark, track.id]);
+        await logTrackActivity(leadId, user.id, 'Remark Added', remark);
+        await logActivity(leadId, user.id, 'Remark Added', `[${user.name}] ${remark}`);
+        req.flash('success', 'Remark added.');
+        return res.redirect(`/leads/${leadId}`);
+      }
+    }
+
     await execute('UPDATE leads SET last_remark = ?, updated_at = NOW() WHERE id = ?', [remark, leadId]);
     await logActivity(leadId, user.id, 'Remark Added', remark);
     req.flash('success', 'Remark added.');
@@ -698,6 +741,24 @@ router.post('/:id/followup', requireAuth, async (req, res) => {
   try {
     const lead = await authorizedLead(leadId, user);
     if (!lead) { req.flash('error', lead === null ? 'Lead not found.' : 'Access denied.'); return res.redirect('/leads'); }
+
+    if (user.role === 'staff') {
+      const track = await queryOne('SELECT id FROM lead_staff_tracks WHERE lead_id = ? AND staff_id = ?', [leadId, user.id]);
+      if (track) {
+        if (remark) {
+          await execute('UPDATE lead_staff_tracks SET next_followup_date=?, next_followup_time=?, last_remark=?, first_actioned_at=COALESCE(first_actioned_at,NOW()), updated_at=NOW() WHERE id=?',
+            [next_followup_date, next_followup_time || null, remark, track.id]);
+        } else {
+          await execute('UPDATE lead_staff_tracks SET next_followup_date=?, next_followup_time=?, first_actioned_at=COALESCE(first_actioned_at,NOW()), updated_at=NOW() WHERE id=?',
+            [next_followup_date, next_followup_time || null, track.id]);
+        }
+        await logTrackActivity(leadId, user.id, 'Follow-up Set', `Next follow-up: ${next_followup_date} ${next_followup_time || ''}${remark ? ' — ' + remark : ''}`);
+        await logActivity(leadId, user.id, 'Follow-up Set', `[${user.name}] Next follow-up: ${next_followup_date} ${next_followup_time || ''}${remark ? ' — ' + remark : ''}`);
+        req.flash('success', 'Follow-up updated.');
+        return res.redirect(`/leads/${leadId}`);
+      }
+    }
+
     if (remark) {
       await execute('UPDATE leads SET next_followup_date=?, next_followup_time=?, last_remark=?, updated_at=NOW() WHERE id=?',
         [next_followup_date, next_followup_time || null, remark, leadId]);
@@ -722,6 +783,21 @@ router.post('/:id/visit', requireAuth, async (req, res) => {
     const lead = await authorizedLead(leadId, user);
     if (!lead) { req.flash('error', lead === null ? 'Lead not found.' : 'Access denied.'); return res.redirect('/leads'); }
 
+    if (user.role === 'staff') {
+      const track = await queryOne('SELECT id FROM lead_staff_tracks WHERE lead_id = ? AND staff_id = ?', [leadId, user.id]);
+      if (track) {
+        const trackVisitStatus = visit_status === 'Done' ? 'Visit Done' : 'Visit Planned';
+        await execute(
+          'UPDATE lead_staff_tracks SET visit_date=?,visit_time=?,visit_status=?,visit_owner=?,visited_by=?,visit_feedback=?,status=?,first_actioned_at=COALESCE(first_actioned_at,NOW()),updated_at=NOW() WHERE id=?',
+          [visit_date || null, visit_time || null, visit_status || 'Planned', visit_owner || null, visited_by || null, visit_feedback || null, trackVisitStatus, track.id]
+        );
+        await logTrackActivity(leadId, user.id, `Visit ${visit_status || 'Planned'}`, `Visit: ${visit_date || 'TBD'}${visit_feedback ? ' — ' + visit_feedback : ''}`);
+        await logActivity(leadId, user.id, `Visit ${visit_status || 'Planned'}`, `[${user.name}] Visit: ${visit_date || 'TBD'}${visit_feedback ? ' — ' + visit_feedback : ''}`);
+        req.flash('success', 'Visit updated.');
+        return res.redirect(`/leads/${leadId}`);
+      }
+    }
+
     const existing = await queryOne('SELECT id FROM lead_visits WHERE lead_id = ?', [leadId]);
     if (existing) {
       await execute(
@@ -741,6 +817,90 @@ router.post('/:id/visit', requireAuth, async (req, res) => {
   } catch (err) {
     console.error(err);
     req.flash('error', 'Failed to update visit.');
+  }
+  res.redirect(`/leads/${leadId}`);
+});
+
+router.post('/:id/track/status', requireAuth, async (req, res) => {
+  const user = req.session.user;
+  const leadId = req.params.id;
+  const { status } = req.body;
+  if (user.role !== 'staff') { return res.redirect(`/leads/${leadId}`); }
+  try {
+    const lead = await authorizedLead(leadId, user);
+    if (!lead) { req.flash('error', 'Lead not found.'); return res.redirect('/leads'); }
+    const track = await queryOne('SELECT id, status as old_status FROM lead_staff_tracks WHERE lead_id = ? AND staff_id = ?', [leadId, user.id]);
+    if (!track) { req.flash('error', 'No track found on this lead.'); return res.redirect(`/leads/${leadId}`); }
+    await execute('UPDATE lead_staff_tracks SET status=?, first_actioned_at=COALESCE(first_actioned_at,NOW()), updated_at=NOW() WHERE id=?', [status, track.id]);
+    await logTrackActivity(leadId, user.id, 'Status Changed', `Status: "${track.old_status}" → "${status}"`);
+    await logActivity(leadId, user.id, 'Status Changed', `[${user.name}] Status: "${track.old_status}" → "${status}"`);
+    req.flash('success', 'Status updated.');
+  } catch (err) {
+    console.error(err);
+    req.flash('error', 'Failed to update status.');
+  }
+  res.redirect(`/leads/${leadId}`);
+});
+
+router.post('/:id/multi-assign', requireAuth, async (req, res) => {
+  const user = req.session.user;
+  const leadId = req.params.id;
+  if (user.role === 'staff') { req.flash('error', 'Access denied.'); return res.redirect(`/leads/${leadId}`); }
+  try {
+    const lead = await authorizedLead(leadId, user);
+    if (!lead) { req.flash('error', 'Lead not found.'); return res.redirect('/leads'); }
+
+    let staffIds = req.body.staff_ids;
+    if (!staffIds) staffIds = [];
+    if (!Array.isArray(staffIds)) staffIds = [staffIds];
+    staffIds = staffIds.map(id => parseInt(id)).filter(Boolean);
+
+    if (!staffIds.length) {
+      req.flash('error', 'Select at least one staff member.');
+      return res.redirect(`/leads/${leadId}`);
+    }
+
+    let created = 0;
+    for (const staffId of staffIds) {
+      if (user.role === 'manager' && !(await validateAssignment(user.id, staffId))) {
+        req.flash('error', 'Can only assign to staff in your team.');
+        return res.redirect(`/leads/${leadId}`);
+      }
+      const existing = await queryOne('SELECT id FROM lead_staff_tracks WHERE lead_id = ? AND staff_id = ?', [leadId, staffId]);
+      if (!existing) {
+        await execute('INSERT INTO lead_staff_tracks (lead_id, staff_id, assigned_by, status) VALUES (?,?,?,?)',
+          [leadId, staffId, user.id, 'New Lead']);
+        const staffUser = await queryOne('SELECT name FROM users WHERE id = ?', [staffId]);
+        await logActivity(leadId, user.id, 'Multi-Assigned', `Lead shared with ${staffUser ? staffUser.name : 'staff #' + staffId} — independent follow-up track created.`);
+        await logTrackActivity(leadId, staffId, 'Track Created', `Track created by ${user.name}. Lead assigned for independent follow-up.`);
+        created++;
+      }
+    }
+
+    req.flash('success', created > 0 ? `Lead shared with ${created} staff member(s). Each has an independent follow-up track.` : 'Selected staff already have tracks on this lead.');
+  } catch (err) {
+    console.error(err);
+    req.flash('error', 'Failed to multi-assign lead.');
+  }
+  res.redirect(`/leads/${leadId}`);
+});
+
+router.post('/:id/tracks/:staffId/remove', requireAuth, async (req, res) => {
+  const user = req.session.user;
+  const leadId = req.params.id;
+  const staffId = req.params.staffId;
+  if (user.role === 'staff') { req.flash('error', 'Access denied.'); return res.redirect(`/leads/${leadId}`); }
+  try {
+    const lead = await authorizedLead(leadId, user);
+    if (!lead) { req.flash('error', 'Lead not found.'); return res.redirect('/leads'); }
+    const staffUser = await queryOne('SELECT name FROM users WHERE id = ?', [staffId]);
+    await execute('DELETE FROM lead_track_logs WHERE lead_id = ? AND staff_id = ?', [leadId, staffId]);
+    await execute('DELETE FROM lead_staff_tracks WHERE lead_id = ? AND staff_id = ?', [leadId, staffId]);
+    await logActivity(leadId, user.id, 'Track Removed', `Follow-up track removed for ${staffUser ? staffUser.name : 'staff #' + staffId}.`);
+    req.flash('success', 'Staff track removed.');
+  } catch (err) {
+    console.error(err);
+    req.flash('error', 'Failed to remove track.');
   }
   res.redirect(`/leads/${leadId}`);
 });
@@ -782,6 +942,17 @@ async function logActivity(leadId, userId, action, description) {
     );
   } catch (err) {
     console.error('Activity log error:', err);
+  }
+}
+
+async function logTrackActivity(leadId, staffId, action, description) {
+  try {
+    await execute(
+      'INSERT INTO lead_track_logs (lead_id, staff_id, action, description) VALUES (?,?,?,?)',
+      [leadId, staffId, action, description]
+    );
+  } catch (err) {
+    console.error('Track log error:', err);
   }
 }
 

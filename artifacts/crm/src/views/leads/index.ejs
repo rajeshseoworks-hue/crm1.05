@@ -172,13 +172,18 @@ const currentPerPage = filters.per_page || '25';
                 <td style="color:#94a3b8;"><small><%= lead.id %></small></td>
                 <td>
                   <a href="/leads/<%= lead.id %>" class="fw-semibold text-decoration-none"><%= lead.full_name %></a>
+                  <% if (lead.has_track) { %><span class="badge bg-info ms-1" style="font-size:.65rem;" title="Shared lead — you have an independent track"><i class="bi bi-people-fill"></i></span><% } %>
+                  <% if (!user || user.role !== 'staff') { %><% if (lead.track_count > 0) { %><span class="badge ms-1" style="background:#7c3aed; font-size:.65rem;" title="<%= lead.track_count %> staff track(s) active"><i class="bi bi-people-fill"></i> <%= lead.track_count %></span><% } %><% } %>
                   <% if (lead.last_remark) { %><br><small class="text-truncate d-inline-block" style="max-width:140px; color:#94a3b8;" title="<%= lead.last_remark %>"><%= lead.last_remark %></small><% } %>
                 </td>
                 <td><a href="tel:<%= lead.mobile %>" class="text-decoration-none"><%= lead.mobile %></a></td>
                 <td><small><%= lead.project_name %></small></td>
                 <td><small><%= lead.source || '-' %></small></td>
                 <td><small><%= lead.assigned_name || '-' %></small></td>
-                <td><span class="badge badge-status-<%= statusColorMap[lead.status] || 'secondary' %>"><%= lead.status %></span></td>
+                <td>
+                  <span class="badge badge-status-<%= statusColorMap[lead.status] || 'secondary' %>"><%= lead.status %></span>
+                  <% if (lead.has_track) { %><br><small style="color:#06b6d4; font-size:.7rem;"><i class="bi bi-person-workspace"></i> My track</small><% } %>
+                </td>
                 <td><small class="<%= isOverdue ? 'text-danger fw-semibold' : '' %>">
                   <% if (lead.next_followup_date) { %><%= String(lead.next_followup_date).slice(0,10) %><% if (isOverdue) { %> <i class="bi bi-exclamation-triangle-fill"></i><% } %><% } else { %><span style="color:#94a3b8;">-</span><% } %>
                 </small></td>
@@ -223,6 +228,8 @@ const currentPerPage = filters.per_page || '25';
                 <% if (canBulk) { %><input type="checkbox" class="form-check-input lead-checkbox mt-1" value="<%= lead.id %>" data-lead-id="<%= lead.id %>"><% } %>
                 <div>
                   <a href="/leads/<%= lead.id %>" class="lead-name text-decoration-none"><%= lead.full_name %></a>
+                  <% if (lead.has_track) { %><span class="badge bg-info ms-1" style="font-size:.65rem;"><i class="bi bi-people-fill"></i> Shared</span><% } %>
+                  <% if (user.role !== 'staff' && lead.track_count > 0) { %><span class="badge ms-1" style="background:#7c3aed; font-size:.65rem;"><i class="bi bi-people-fill"></i> <%= lead.track_count %></span><% } %>
                   <div class="lead-meta"><%= lead.project_name %> &middot; <%= lead.source || 'No source' %></div>
                   <div class="lead-meta"><%= lead.assigned_name || 'Unassigned' %></div>
                 </div>

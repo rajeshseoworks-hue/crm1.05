@@ -87,6 +87,46 @@ async function initDb() {
       console.log('Integrations tables created.');
     }
 
+    const trackCheck = await query(
+      "SELECT COUNT(*) as cnt FROM information_schema.tables WHERE table_name = 'lead_staff_tracks'"
+    );
+    if (parseInt(trackCheck[0].cnt || trackCheck[0].count || '0') === 0) {
+      console.log('Creating lead_staff_tracks tables...');
+      await query(`
+        CREATE TABLE lead_staff_tracks (
+          id SERIAL PRIMARY KEY,
+          lead_id INTEGER NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+          staff_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          assigned_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+          status VARCHAR(50) DEFAULT 'New Lead',
+          last_remark TEXT,
+          next_followup_date DATE,
+          next_followup_time TIME,
+          visit_status VARCHAR(20),
+          visit_date DATE,
+          visit_time TIME,
+          visit_owner VARCHAR(100),
+          visited_by VARCHAR(100),
+          visit_feedback TEXT,
+          first_actioned_at TIMESTAMP,
+          assigned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE(lead_id, staff_id)
+        )
+      `);
+      await query(`
+        CREATE TABLE lead_track_logs (
+          id SERIAL PRIMARY KEY,
+          lead_id INTEGER NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+          staff_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          action VARCHAR(100) NOT NULL,
+          description TEXT,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      console.log('lead_staff_tracks tables created.');
+    }
+
     const integrationSources = ['Facebook Lead Ads', '99acres', 'MagicBricks', 'Housing', 'WhatsApp Business API'];
     for (const src of integrationSources) {
       const exists = await queryOne('SELECT id FROM lead_sources WHERE name = ?', [src]);

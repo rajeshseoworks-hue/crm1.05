@@ -136,6 +136,25 @@ Run `pnpm run codegen` from root to regenerate `api-zod` and `api-client-react` 
 - Accepts external lead data (e.g. from WhatsApp Business API, Facebook Ads)
 - Managed through `/integrations` admin panel
 
+### Multi-Staff Follow-up Tracks
+One lead can be shared with multiple staff at the same time without creating duplicate lead records.
+
+**How it works:**
+- Admin/manager opens a lead detail page and uses the "Multi-Staff Tracks" panel to select multiple staff members
+- Each selected staff gets their own independent track row in `lead_staff_tracks`
+- Each staff sees the lead in their panel (it appears as a "Shared Lead" with a blue badge)
+- Staff work independently: their status, remark, follow-up date, and visit updates go to their own track (not the master lead)
+- The master lead record is untouched — admin/manager always see master data
+- Admin sees a "Staff Track Comparison" table on the lead detail page showing all staff tracks side by side (status, last remark, followup date, visit status, first action date)
+- Tracks can be removed by admin/manager; all track activity logs are cleaned up
+
+**New DB tables:** `lead_staff_tracks`, `lead_track_logs`
+
+**New routes:**
+- `POST /leads/:id/multi-assign` — creates tracks for selected staff
+- `POST /leads/:id/track/status` — staff updates their own track's status
+- `POST /leads/:id/tracks/:staffId/remove` — admin/manager removes a staff track
+
 ### Reporting
 - Dashboard: Per-project cards with status breakdowns + due follow-ups (optimized with grouped aggregation — no N+1 queries)
 - My Performance report

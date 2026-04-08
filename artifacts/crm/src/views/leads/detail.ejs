@@ -3,9 +3,22 @@ const statusColorMap = {};
 if (typeof statuses !== 'undefined' && statuses) {
   statuses.forEach(s => { statusColorMap[s.name] = s.color; });
 }
+const hasTrack = staffTrack != null;
+const trackStatus = hasTrack ? staffTrack.status : lead.status;
+const trackFollowup = hasTrack ? staffTrack.next_followup_date : lead.next_followup_date;
+const trackFollowupTime = hasTrack ? staffTrack.next_followup_time : lead.next_followup_time;
+const trackRemark = hasTrack ? staffTrack.last_remark : lead.last_remark;
+const trackVisit = hasTrack ? staffTrack : null;
+const todayStr = new Date().toISOString().split('T')[0];
 %>
-<div class="mb-3">
+<div class="mb-3 d-flex align-items-center gap-2">
   <a href="/leads" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back to Leads</a>
+  <% if (hasTrack) { %>
+  <span class="badge bg-info text-white" style="font-size:.75rem;"><i class="bi bi-people-fill me-1"></i>Shared Lead — Your Independent Track</span>
+  <% } %>
+  <% if (!hasTrack && allStaffTracks && allStaffTracks.length > 0) { %>
+  <span class="badge" style="background:#7c3aed; font-size:.75rem;"><i class="bi bi-people-fill me-1"></i><%= allStaffTracks.length %> staff track<%= allStaffTracks.length > 1 ? 's' : '' %> active</span>
+  <% } %>
 </div>
 
 <div class="row g-3">
@@ -14,8 +27,13 @@ if (typeof statuses !== 'undefined' && statuses) {
       <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
         <span>Lead Details</span>
         <div class="d-flex gap-2 align-items-center">
-          <span class="badge badge-status-<%= statusColorMap[lead.status] || 'secondary' %>" style="font-size:.8rem;"><%= lead.status %></span>
+          <span class="badge badge-status-<%= statusColorMap[trackStatus] || 'secondary' %>" style="font-size:.8rem;">
+            <%= trackStatus %>
+            <% if (hasTrack) { %><i class="bi bi-person-workspace ms-1" title="Your track status"></i><% } %>
+          </span>
+          <% if (!hasTrack) { %>
           <a href="/leads/<%= lead.id %>/edit" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil me-1"></i>Edit</a>
+          <% } %>
         </div>
       </div>
       <div class="card-body">
@@ -28,7 +46,7 @@ if (typeof statuses !== 'undefined' && statuses) {
             <small class="detail-label">Mobile</small>
             <div class="d-flex gap-2 flex-wrap">
               <a href="tel:<%= lead.mobile %>" class="btn btn-sm btn-outline-success" style="font-size:.9rem; padding:4px 12px;"><i class="bi bi-telephone me-1"></i><%= lead.mobile %></a>
-              <a href="#" onclick="window.open(waUrl('<%= lead.mobile %>',{name:'<%= (lead.full_name||'').replace(/'/g,"\\'") %>',phone:'<%= lead.mobile %>',project:'<%= (lead.project_name||'').replace(/'/g,"\\'") %>',status:'<%= (lead.status_name||lead.status||'').replace(/'/g,"\\'") %>',assigned_to:'<%= (lead.assigned_name||'').replace(/'/g,"\\'") %>'}));return false;" class="btn btn-sm text-white" style="font-size:.9rem; padding:4px 12px; background:#25D366;"><i class="bi bi-whatsapp"></i></a>
+              <a href="#" onclick="window.open(waUrl('<%= lead.mobile %>',{name:'<%= (lead.full_name||'').replace(/'/g,"\\'") %>',phone:'<%= lead.mobile %>',project:'<%= (lead.project_name||'').replace(/'/g,"\\'") %>',status:'<%= (trackStatus||'').replace(/'/g,"\\'") %>',assigned_to:'<%= (lead.assigned_name||'').replace(/'/g,"\\'") %>'}));return false;" class="btn btn-sm text-white" style="font-size:.9rem; padding:4px 12px; background:#25D366;"><i class="bi bi-whatsapp"></i></a>
             </div>
           </div>
           <% if (lead.alternate_mobile) { %>
@@ -62,26 +80,29 @@ if (typeof statuses !== 'undefined' && statuses) {
 
     <div class="card mb-3">
       <div class="card-header d-flex justify-content-between align-items-center">
-        <span>Follow-up</span>
+        <span>
+          Follow-up
+          <% if (hasTrack) { %><small class="text-info ms-1" style="font-size:.75rem;">(Your Track)</small><% } %>
+        </span>
         <button class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#followupForm"><i class="bi bi-plus-lg me-1"></i>Set</button>
       </div>
       <div class="card-body">
         <div class="row g-2 mb-2">
           <div class="col-sm-6">
             <small class="detail-label">Next Follow-up</small>
-            <div class="<%= lead.next_followup_date && String(lead.next_followup_date).slice(0,10) < new Date().toISOString().split('T')[0] ? 'text-danger fw-semibold' : '' %>">
-              <%= lead.next_followup_date ? String(lead.next_followup_date).slice(0,10) : '-' %> <%= lead.next_followup_time || '' %>
+            <div class="<%= trackFollowup && String(trackFollowup).slice(0,10) < todayStr ? 'text-danger fw-semibold' : '' %>">
+              <%= trackFollowup ? String(trackFollowup).slice(0,10) : '-' %> <%= trackFollowupTime || '' %>
             </div>
           </div>
-          <div class="col-12"><small class="detail-label">Last Remark</small><div style="font-size:.95rem;"><%= lead.last_remark || '-' %></div></div>
+          <div class="col-12"><small class="detail-label">Last Remark</small><div style="font-size:.95rem;"><%= trackRemark || '-' %></div></div>
         </div>
         <div class="collapse" id="followupForm">
           <hr style="border-color:var(--border-color);">
           <form action="/leads/<%= lead.id %>/followup" method="POST">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="row g-2">
-              <div class="col-6"><input type="date" name="next_followup_date" class="form-control form-control-sm" value="<%= lead.next_followup_date ? String(lead.next_followup_date).slice(0,10) : '' %>"></div>
-              <div class="col-6"><input type="time" name="next_followup_time" class="form-control form-control-sm" value="<%= lead.next_followup_time || '' %>"></div>
+              <div class="col-6"><input type="date" name="next_followup_date" class="form-control form-control-sm" value="<%= trackFollowup ? String(trackFollowup).slice(0,10) : '' %>"></div>
+              <div class="col-6"><input type="time" name="next_followup_time" class="form-control form-control-sm" value="<%= trackFollowupTime || '' %>"></div>
               <div class="col-12"><textarea name="remark" class="form-control form-control-sm" rows="2" placeholder="Add remark (optional)"></textarea></div>
               <div class="col-12"><button type="submit" class="btn btn-primary btn-sm">Save Follow-up</button></div>
             </div>
@@ -92,11 +113,22 @@ if (typeof statuses !== 'undefined' && statuses) {
 
     <div class="card mb-3">
       <div class="card-header d-flex justify-content-between align-items-center">
-        <span>Visit</span>
+        <span>
+          Visit
+          <% if (hasTrack) { %><small class="text-info ms-1" style="font-size:.75rem;">(Your Track)</small><% } %>
+        </span>
         <button class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#visitForm"><i class="bi bi-plus-lg me-1"></i>Update</button>
       </div>
       <div class="card-body">
-        <% if (visit) { %>
+        <% if (hasTrack && (staffTrack.visit_date || staffTrack.visit_status)) { %>
+          <div class="row g-2">
+            <div class="col-6"><small class="detail-label">Status</small><div><span class="badge bg-info" style="font-size:.85rem;"><%= staffTrack.visit_status %></span></div></div>
+            <div class="col-6"><small class="detail-label">Date</small><div style="font-size:.95rem;"><%= staffTrack.visit_date ? String(staffTrack.visit_date).slice(0,10) : '-' %> <%= staffTrack.visit_time || '' %></div></div>
+            <% if (staffTrack.visit_owner) { %><div class="col-6"><small class="detail-label">Owner</small><div style="font-size:.95rem;"><%= staffTrack.visit_owner %></div></div><% } %>
+            <% if (staffTrack.visited_by) { %><div class="col-6"><small class="detail-label">Visited By</small><div style="font-size:.95rem;"><%= staffTrack.visited_by %></div></div><% } %>
+            <% if (staffTrack.visit_feedback) { %><div class="col-12"><small class="detail-label">Feedback</small><div style="font-size:.95rem;"><%= staffTrack.visit_feedback %></div></div><% } %>
+          </div>
+        <% } else if (!hasTrack && visit) { %>
           <div class="row g-2">
             <div class="col-6"><small class="detail-label">Status</small><div><span class="badge bg-info" style="font-size:.85rem;"><%= visit.visit_status %></span></div></div>
             <div class="col-6"><small class="detail-label">Date</small><div style="font-size:.95rem;"><%= visit.visit_date ? String(visit.visit_date).slice(0,10) : '-' %> <%= visit.visit_time || '' %></div></div>
@@ -109,22 +141,23 @@ if (typeof statuses !== 'undefined' && statuses) {
         <% } %>
         <div class="collapse" id="visitForm">
           <hr style="border-color:var(--border-color);">
+          <% const vData = hasTrack ? staffTrack : (visit || {}); %>
           <form action="/leads/<%= lead.id %>/visit" method="POST">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="row g-2">
-              <div class="col-6"><label class="form-label">Date</label><input type="date" name="visit_date" class="form-control form-control-sm" value="<%= visit && visit.visit_date ? String(visit.visit_date).slice(0,10) : '' %>"></div>
-              <div class="col-6"><label class="form-label">Time</label><input type="time" name="visit_time" class="form-control form-control-sm" value="<%= visit ? (visit.visit_time || '') : '' %>"></div>
+              <div class="col-6"><label class="form-label">Date</label><input type="date" name="visit_date" class="form-control form-control-sm" value="<%= vData.visit_date ? String(vData.visit_date).slice(0,10) : '' %>"></div>
+              <div class="col-6"><label class="form-label">Time</label><input type="time" name="visit_time" class="form-control form-control-sm" value="<%= vData.visit_time || '' %>"></div>
               <div class="col-6">
                 <label class="form-label">Status</label>
                 <select name="visit_status" class="form-select form-select-sm">
-                  <option value="Planned" <%= !visit || visit.visit_status === 'Planned' ? 'selected' : '' %>>Planned</option>
-                  <option value="Done" <%= visit && visit.visit_status === 'Done' ? 'selected' : '' %>>Done</option>
-                  <option value="Cancelled" <%= visit && visit.visit_status === 'Cancelled' ? 'selected' : '' %>>Cancelled</option>
+                  <option value="Planned" <%= !vData.visit_status || vData.visit_status === 'Planned' ? 'selected' : '' %>>Planned</option>
+                  <option value="Done" <%= vData.visit_status === 'Done' ? 'selected' : '' %>>Done</option>
+                  <option value="Cancelled" <%= vData.visit_status === 'Cancelled' ? 'selected' : '' %>>Cancelled</option>
                 </select>
               </div>
-              <div class="col-6"><label class="form-label">Owner</label><input type="text" name="visit_owner" class="form-control form-control-sm" value="<%= visit ? (visit.visit_owner || '') : '' %>" placeholder="Who manages"></div>
-              <div class="col-6"><label class="form-label">Visited By</label><input type="text" name="visited_by" class="form-control form-control-sm" value="<%= visit ? (visit.visited_by || '') : '' %>"></div>
-              <div class="col-12"><label class="form-label">Feedback</label><textarea name="visit_feedback" class="form-control form-control-sm" rows="2"><%= visit ? (visit.visit_feedback || '') : '' %></textarea></div>
+              <div class="col-6"><label class="form-label">Owner</label><input type="text" name="visit_owner" class="form-control form-control-sm" value="<%= vData.visit_owner || '' %>" placeholder="Who manages"></div>
+              <div class="col-6"><label class="form-label">Visited By</label><input type="text" name="visited_by" class="form-control form-control-sm" value="<%= vData.visited_by || '' %>"></div>
+              <div class="col-12"><label class="form-label">Feedback</label><textarea name="visit_feedback" class="form-control form-control-sm" rows="2"><%= vData.visit_feedback || '' %></textarea></div>
               <div class="col-12"><button type="submit" class="btn btn-primary btn-sm">Save Visit</button></div>
             </div>
           </form>
@@ -133,7 +166,10 @@ if (typeof statuses !== 'undefined' && statuses) {
     </div>
 
     <div class="card mb-3">
-      <div class="card-header">Add Remark</div>
+      <div class="card-header">
+        Add Remark
+        <% if (hasTrack) { %><small class="text-info ms-1" style="font-size:.75rem;">(to your track)</small><% } %>
+      </div>
       <div class="card-body">
         <form action="/leads/<%= lead.id %>/remark" method="POST">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -144,9 +180,97 @@ if (typeof statuses !== 'undefined' && statuses) {
         </form>
       </div>
     </div>
+
+    <% if (typeof allStaffTracks !== 'undefined' && allStaffTracks && allStaffTracks.length > 0) { %>
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-bar-chart-steps me-1"></i>Staff Track Comparison</span>
+        <span class="badge bg-primary"><%= allStaffTracks.length %> track<%= allStaffTracks.length > 1 ? 's' : '' %></span>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm mb-0" style="font-size:.82rem;">
+            <thead>
+              <tr style="background:var(--card-bg);">
+                <th>Staff</th>
+                <th>Status</th>
+                <th>Last Remark</th>
+                <th>Next Follow-up</th>
+                <th>Visit</th>
+                <th>First Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% allStaffTracks.forEach(t => {
+                const tToday = new Date().toISOString().split('T')[0];
+                const fOverdue = t.next_followup_date && String(t.next_followup_date).slice(0,10) < tToday;
+              %>
+              <tr>
+                <td class="fw-semibold"><%= t.staff_name %></td>
+                <td><span class="badge badge-status-<%= statusColorMap[t.status] || 'secondary' %>" style="font-size:.72rem;"><%= t.status %></span></td>
+                <td>
+                  <% if (t.last_remark) { %>
+                  <span class="text-truncate d-inline-block" style="max-width:150px;" title="<%= t.last_remark %>"><%= t.last_remark %></span>
+                  <% } else { %>
+                  <span style="color:#94a3b8;">-</span>
+                  <% } %>
+                </td>
+                <td class="<%= fOverdue ? 'text-danger fw-semibold' : '' %>">
+                  <%= t.next_followup_date ? String(t.next_followup_date).slice(0,10) : '-' %>
+                  <% if (fOverdue) { %><i class="bi bi-exclamation-triangle-fill ms-1"></i><% } %>
+                </td>
+                <td>
+                  <% if (t.visit_status) { %>
+                  <span class="badge bg-<%= t.visit_status === 'Done' ? 'success' : (t.visit_status === 'Cancelled' ? 'danger' : 'info') %>" style="font-size:.7rem;"><%= t.visit_status %></span>
+                  <% if (t.visit_date) { %><br><small style="color:#94a3b8;"><%= String(t.visit_date).slice(0,10) %></small><% } %>
+                  <% } else { %>
+                  <span style="color:#94a3b8;">-</span>
+                  <% } %>
+                </td>
+                <td>
+                  <% if (t.first_actioned_at) { %>
+                  <small style="color:#94a3b8;"><%= String(t.first_actioned_at).slice(0,10) %></small>
+                  <% } else { %>
+                  <span class="badge bg-warning text-dark" style="font-size:.7rem;">No action yet</span>
+                  <% } %>
+                </td>
+              </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <% } %>
   </div>
 
   <div class="col-lg-4">
+
+    <% if (hasTrack) { %>
+    <div class="card mb-3" style="border-left: 3px solid #06b6d4;">
+      <div class="card-header" style="background:rgba(6,182,212,.08);">
+        <i class="bi bi-person-workspace me-1" style="color:#06b6d4;"></i>Your Track Status
+      </div>
+      <div class="card-body">
+        <form action="/leads/<%= lead.id %>/track/status" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <select name="status" class="form-select form-select-sm mb-2">
+            <% if (typeof statuses !== 'undefined' && statuses) { statuses.forEach(s => { %>
+            <option value="<%= s.name %>" <%= staffTrack.status === s.name ? 'selected' : '' %>><%= s.name %></option>
+            <% }); } %>
+          </select>
+          <button type="submit" class="btn btn-sm btn-outline-info w-100"><i class="bi bi-arrow-repeat me-1"></i>Update My Status</button>
+        </form>
+        <div class="mt-2" style="font-size:.78rem; color:#94a3b8;">
+          Assigned: <%= staffTrack.assigned_at ? String(staffTrack.assigned_at).slice(0,10) : '-' %>
+          <% if (staffTrack.first_actioned_at) { %>
+          &middot; First action: <%= String(staffTrack.first_actioned_at).slice(0,10) %>
+          <% } %>
+        </div>
+      </div>
+    </div>
+    <% } %>
+
     <% if (user.role !== 'staff' && staffList && staffList.length) { %>
     <div class="card mb-3">
       <div class="card-header">Assign / Reassign</div>
@@ -157,7 +281,59 @@ if (typeof statuses !== 'undefined' && statuses) {
             <option value="">-- Unassigned --</option>
             <% staffList.forEach(s => { %><option value="<%= s.id %>" <%= lead.assigned_to == s.id ? 'selected' : '' %>><%= s.name %></option><% }); %>
           </select>
-          <button type="submit" class="btn btn-sm btn-outline-primary w-100">Reassign</button>
+          <button type="submit" class="btn btn-sm btn-outline-primary w-100">Reassign (Primary)</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card mb-3" style="border-left: 3px solid #7c3aed;">
+      <div class="card-header d-flex justify-content-between align-items-center" style="background:rgba(124,58,237,.06);">
+        <span><i class="bi bi-people-fill me-1" style="color:#7c3aed;"></i>Multi-Staff Tracks</span>
+        <% if (typeof allStaffTracks !== 'undefined' && allStaffTracks && allStaffTracks.length) { %>
+        <span class="badge" style="background:#7c3aed;"><%= allStaffTracks.length %></span>
+        <% } %>
+      </div>
+      <div class="card-body">
+        <% if (typeof allStaffTracks !== 'undefined' && allStaffTracks && allStaffTracks.length) { %>
+        <div class="mb-3">
+          <% allStaffTracks.forEach(t => { %>
+          <div class="d-flex justify-content-between align-items-center py-1" style="border-bottom:1px solid var(--border-color); font-size:.84rem;">
+            <div>
+              <i class="bi bi-person-circle me-1" style="color:#7c3aed;"></i>
+              <span class="fw-semibold"><%= t.staff_name %></span>
+              <span class="badge badge-status-<%= statusColorMap[t.status] || 'secondary' %> ms-1" style="font-size:.68rem;"><%= t.status %></span>
+            </div>
+            <form action="/leads/<%= lead.id %>/tracks/<%= t.staff_id %>/remove" method="POST" style="display:inline;" onsubmit="return confirm('Remove track for <%= t.staff_name %>? Their progress will be deleted.')">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-sm btn-outline-danger py-0 px-1" style="font-size:.75rem;"><i class="bi bi-x-lg"></i></button>
+            </form>
+          </div>
+          <% }); %>
+        </div>
+        <% } %>
+
+        <p class="text-muted mb-2" style="font-size:.8rem;">Share this lead with additional staff. Each gets their own independent follow-up track.</p>
+        <form action="/leads/<%= lead.id %>/multi-assign" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div style="max-height:160px; overflow-y:auto; border:1px solid var(--border-color); border-radius:6px; padding:8px; margin-bottom:8px;">
+            <%
+            const existingTrackStaffIds = (typeof allStaffTracks !== 'undefined' && allStaffTracks) ? allStaffTracks.map(t => t.staff_id) : [];
+            const unassignedStaff = staffList.filter(s => !existingTrackStaffIds.includes(s.id));
+            %>
+            <% if (unassignedStaff.length) { %>
+              <% unassignedStaff.forEach(s => { %>
+              <div class="form-check" style="font-size:.84rem;">
+                <input class="form-check-input" type="checkbox" name="staff_ids[]" value="<%= s.id %>" id="st_<%= s.id %>">
+                <label class="form-check-label" for="st_<%= s.id %>"><%= s.name %></label>
+              </div>
+              <% }); %>
+            <% } else { %>
+              <small class="text-muted">All available staff already have tracks.</small>
+            <% } %>
+          </div>
+          <% if (unassignedStaff.length) { %>
+          <button type="submit" class="btn btn-sm w-100 text-white" style="background:#7c3aed; border-color:#7c3aed;"><i class="bi bi-person-plus me-1"></i>Share & Create Tracks</button>
+          <% } %>
         </form>
       </div>
     </div>
