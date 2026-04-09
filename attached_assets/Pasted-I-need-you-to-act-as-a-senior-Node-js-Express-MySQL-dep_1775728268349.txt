@@ -1,0 +1,204 @@
+I need you to act as a senior Node.js + Express + MySQL deployment engineer.
+
+I have a CRM project that works locally but fails on Hostinger Business Hosting (managed Node.js app). I want you to fully audit and refactor the project so it becomes extremely simple, stable, and Hostinger-friendly.
+
+========================================
+CURRENT PROBLEM
+========================================
+
+The app deploys successfully on Hostinger, but the website shows:
+
+503 Service Unavailable
+
+Runtime logs show errors like:
+
+Warning: connect.session() MemoryStore is not designed for a production environment
+DB query error: Access denied for user 'MY_DB_USER'@'::1' (using password: YES)
+DB init error: Access denied for user 'MY_DB_USER'@'::1' (using password: YES)
+Fatal database error in production. Exiting.
+
+Important:
+- In Hostinger env variables I already set DB_HOST=127.0.0.1
+- But runtime logs still show @::1
+- This means the application is likely ignoring env variables, falling back to localhost, loading dotenv too late, or hardcoding DB config somewhere
+
+========================================
+MY GOAL
+========================================
+
+I want this project refactored so that it can be deployed on Hostinger shared/business hosting in the easiest possible way.
+
+Final deployment should be this simple:
+
+1. Upload zip
+2. Set entry file to src/index.js
+3. Add env variables in Hostinger
+4. Import schema.sql into phpMyAdmin
+5. Redeploy
+6. Website works
+
+I do NOT want a complicated deployment.
+I do NOT want Docker, Redis, PM2 dependency, VPS-only logic, or anything difficult to migrate.
+
+========================================
+YOUR TASK
+========================================
+
+Audit the entire codebase and fully fix/refactor it for Hostinger.
+
+You must specifically look for and fix:
+
+1. Hardcoded localhost or ::1 usage anywhere
+2. Database connection not properly using process.env
+3. dotenv loading too late
+4. Database initialization order problems
+5. App crashing too early in production
+6. Session store causing avoidable production failure
+7. Any startup code that makes Hostinger deployment fragile
+8. Any dependency on features not available on Hostinger managed Node.js shared hosting
+
+========================================
+MANDATORY IMPLEMENTATION REQUIREMENTS
+========================================
+
+A. ENV LOADING
+- Load dotenv at the earliest possible point
+- Ensure env variables are available before ANY DB/app/session code runs
+- Create one central env validation module
+- Validate required environment variables:
+  NODE_ENV
+  PORT
+  APP_URL
+  DB_HOST
+  DB_PORT
+  DB_NAME
+  DB_USER
+  DB_PASSWORD
+  SESSION_SECRET
+- VAPID keys can be optional only if push notifications are optional
+- If required env vars are missing, print clean readable errors and exit gracefully
+
+B. DATABASE CONFIG
+- Search the entire project for:
+  localhost
+  ::1
+  hardcoded DB values
+  mysql connection definitions
+- Replace all DB connection logic with one single clean source of truth
+- Use ONLY environment variables for DB config
+- Use this exact safe pattern:
+
+  host: process.env.DB_HOST || '127.0.0.1'
+  port: Number(process.env.DB_PORT || 3306)
+  user: process.env.DB_USER
+  password: process.env.DB_PASSWORD
+  database: process.env.DB_NAME
+
+- Never default to localhost
+- Prefer 127.0.0.1 instead of localhost
+- Add clear sanitized logs on startup:
+  [ENV] DB_HOST loaded: 127.0.0.1
+  [ENV] DB_PORT loaded: 3306
+  [ENV] DB_USER loaded: ...
+  [ENV] DB_NAME loaded: ...
+- NEVER print passwords
+
+C. DATABASE INIT
+- Create a stable startup sequence:
+  1. load env
+  2. validate env
+  3. create DB pool/connection
+  4. test DB connection
+  5. verify schema/tables
+  6. start app
+- If DB fails, show exact clear readable message and exit
+- Do not continue with partial startup
+
+D. PORT HANDLING
+- App must listen on:
+  const PORT = Number(process.env.PORT || 3000);
+- No hardcoded port
+- No assumptions about VPS
+- Keep Hostinger managed environment compatible
+
+E. SESSION HANDLING
+- Current warning says MemoryStore is not ideal for production
+- I understand it is a warning, not necessarily the main crash
+- Do NOT let session store config cause startup failure
+- Keep session setup as simple and Hostinger-safe as possible
+- If DB-backed session store is not already implemented safely, do not overcomplicate the app
+- Prioritize stable startup over advanced session architecture
+
+F. PUSH NOTIFICATIONS / VAPID
+- If push notifications are optional, make VAPID config optional
+- Do not let missing or invalid VAPID config crash the whole CRM
+- App should still work even if push notification feature is disabled
+- Log a warning if VAPID config is incomplete instead of crashing app
+
+G. ERROR HANDLING
+- Improve startup logging
+- Add clear messages for:
+  env loaded
+  env validation passed/failed
+  DB connection attempt
+  DB connection success/failure
+  table/schema check success/failure
+  app started successfully
+- Make logs human-readable for non-technical deployment troubleshooting
+
+H. SIMPLIFICATION
+- Remove unnecessary complexity
+- Keep architecture simple
+- Prefer plain Express + mysql2/promise
+- Do not overengineer abstractions
+- Keep file structure understandable
+- Keep Hostinger migration easy
+
+========================================
+WHAT I WANT AS OUTPUT
+========================================
+
+I do NOT want vague advice.
+I want actual implementation output.
+
+Please provide:
+
+1. A short audit summary of what was wrong
+2. The exact files you changed
+3. The FULL updated code for every changed file
+4. FULL FILE PATH for each changed file
+5. A final .env.example suited for Hostinger deployment
+6. A short Hostinger deployment guide specific to your refactored version
+7. A troubleshooting section for:
+   - 503 Service Unavailable
+   - DB access denied
+   - env variables not loading
+   - missing tables/schema
+   - app starts locally but not on Hostinger
+
+========================================
+IMPORTANT BEHAVIOR RULES
+========================================
+
+- Do not just suggest changes; actually implement them
+- Do not output partial diffs only
+- Return complete final file contents for all changed files
+- Keep compatibility with existing CRM features as much as possible
+- If something is risky or uncertain, explain it clearly
+- If push notification code is causing startup fragility, isolate it safely
+- Assume I am a non-technical user and need the easiest Hostinger deployment possible
+
+========================================
+FINAL INSTRUCTION
+========================================
+
+Start by auditing the project for:
+- hardcoded localhost
+- fallback localhost
+- dotenv load order
+- DB init order
+- startup crash points
+- session config risks
+- optional feature startup risks (like VAPID/push)
+
+Then refactor and return the complete production-ready corrected files with full paths.

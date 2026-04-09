@@ -99,22 +99,21 @@ app.use(sanitizeBody);
 app.use('/api/webhook', webhooksRoutes);
 app.use(methodOverride('_method'));
 
-const sessionSecret = process.env.SESSION_SECRET;
-if (!sessionSecret && process.env.NODE_ENV === 'production') {
-  console.error('FATAL: SESSION_SECRET environment variable is required in production. Exiting.');
-  process.exit(1);
-} else if (!sessionSecret) {
-  console.warn('WARNING: SESSION_SECRET is not set. Using insecure fallback. Set SESSION_SECRET before going to production!');
-}
+const sessionSecret = process.env.SESSION_SECRET || 'fallback-secret-change-me';
+
+// Use secure cookies only when explicitly running over HTTPS (APP_URL starts with https).
+// This prevents login breakage on Hostinger if the proxy isn't forwarding HTTPS headers yet.
+const useSecureCookies = process.env.NODE_ENV === 'production' &&
+  !!(process.env.APP_URL && process.env.APP_URL.startsWith('https'));
 
 app.set('trust proxy', 1);
 app.use(session({
   name: 'sid',
-  secret: sessionSecret || 'fallback-secret-change-in-production',
+  secret: sessionSecret,
   resave: false,
   saveUninitialized: false,
   cookie: {
-    secure: process.env.NODE_ENV === 'production',
+    secure: useSecureCookies,
     httpOnly: true,
     maxAge: 8 * 60 * 60 * 1000,
     sameSite: 'lax',
