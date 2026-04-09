@@ -1,0 +1,116 @@
+I need you to refactor my Node.js + Express + MySQL CRM project specifically for Hostinger Business Hosting managed deployment.
+
+Very important hosting context:
+- In my Hostinger panel, there is NO separate classic Node.js manager screen like many tutorials show
+- Node.js is selected only during application deployment / redeployment
+- So please do NOT assume VPS-like setup, PM2, terminal-based process management, or a separate traditional Node.js control panel
+- The deployment must work with Hostinger's managed application deployment flow
+
+Current issue:
+- Build/deployment completes
+- Website shows 503 Service Unavailable
+- Runtime logs previously showed:
+  Access denied for user 'MY_DB_USER'@'::1' (using password: YES)
+- This suggests the app may be ignoring env variables, using localhost fallback, or loading DB config incorrectly
+
+Important requirement:
+I want the app simplified so migration to Hostinger is very easy.
+
+Target deployment flow should be:
+
+1. In Hostinger, create/select Node.js application during deployment
+2. Upload zip
+3. Set entry file to src/index.js
+4. Add environment variables
+5. Create MySQL database manually in hPanel
+6. App should automatically create/check required tables and seed initial data if tables do not exist
+7. Redeploy
+8. Website works
+
+Very important database requirement:
+- I understand that on Hostinger shared/business hosting, full MySQL database creation is usually done manually from hPanel
+- So do NOT design a system that depends on auto-creating a brand new database from Node.js
+- Instead, design it so that:
+  1. I manually create the database and DB user once in Hostinger hPanel
+  2. Then the app uses those credentials from environment variables
+  3. Then the app automatically initializes schema/tables inside that database if possible
+  4. Then the app seeds default admin/user data if needed
+
+So the app should support:
+- Manual DB creation in hPanel
+- Automatic table creation / schema init / migration
+- Automatic seed data insertion
+- But NOT require manual table-by-table setup if avoidable
+
+Please refactor the project with these exact goals:
+
+A. DATABASE CONNECTION
+- Search the whole codebase for localhost, ::1, hardcoded DB config
+- Replace all DB logic so it uses ONLY env variables
+- Use this pattern:
+  host: process.env.DB_HOST || '127.0.0.1'
+  port: Number(process.env.DB_PORT || 3306)
+  user: process.env.DB_USER
+  password: process.env.DB_PASSWORD
+  database: process.env.DB_NAME
+- Never default to localhost
+- Add startup logs showing sanitized DB config (without password)
+
+B. ENV LOADING
+- Load dotenv before any DB or app initialization
+- Create central env validation
+- Validate:
+  NODE_ENV
+  APP_URL
+  DB_HOST
+  DB_PORT
+  DB_NAME
+  DB_USER
+  DB_PASSWORD
+  SESSION_SECRET
+- PORT may be optional if Hostinger injects it, but app must support:
+  const PORT = Number(process.env.PORT || 3000);
+
+C. STARTUP FLOW
+- Startup order must be:
+  1. load env
+  2. validate env
+  3. connect DB
+  4. auto-create/check tables/schema
+  5. optionally seed default data
+  6. start server
+- If DB connection fails, show clear readable logs and exit
+- Do not allow silent crash
+
+D. HOSTINGER-FRIENDLY DATABASE SETUP
+- Since Hostinger shared hosting may not allow automatic creation of a brand-new MySQL database from app code, do NOT depend on CREATE DATABASE privileges
+- Instead:
+  - assume DB already exists
+  - auto-create tables if missing
+  - run migrations if needed
+  - seed default data if needed
+
+E. SESSION AND OPTIONAL FEATURES
+- Do not let MemoryStore warning break startup
+- If push/VAPID config is incomplete, do not crash full app if that feature is optional
+- Disable optional features gracefully when env is incomplete
+
+F. OUTPUT REQUIRED
+I do NOT want just a deployment guide again.
+I want actual changed code.
+
+Please provide:
+1. Audit summary of what was wrong
+2. FULL updated code for every changed file
+3. FULL FILE PATH of each changed file
+4. Updated .env.example
+5. A very short Hostinger deployment guide for THIS refactored version only
+6. Exact note that database itself must be created manually in Hostinger hPanel, but tables/schema can be auto-created by the app
+7. Troubleshooting notes for 503, DB access denied, env not loading, missing tables
+
+Important:
+- Do not repeat the old setup guide
+- Do not just describe changes
+- Actually refactor the code
+- Return complete file contents for all changed files
+- Keep it simple and easy for Hostinger migration
