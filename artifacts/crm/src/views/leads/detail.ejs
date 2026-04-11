@@ -360,7 +360,7 @@ const isStaff = user.role === 'staff';
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline-secondary" id="detailCallCancel">Cancel</button>
-        <button type="button" id="detailCallConfirm" class="btn btn-success" disabled><i class="bi bi-telephone me-1"></i>Log &amp; Call</button>
+        <button type="button" id="detailCallConfirm" class="btn btn-success"><i class="bi bi-telephone me-1"></i>Log &amp; Call</button>
       </div>
     </div>
   </div>
@@ -375,9 +375,6 @@ const isStaff = user.role === 'staff';
   var detailOutcomeSel = document.getElementById('detailCallOutcome');
   var detailConfirmBtn = document.getElementById('detailCallConfirm');
 
-  detailOutcomeSel.addEventListener('change', function() {
-    detailConfirmBtn.disabled = !this.value;
-  });
 
   document.getElementById('detailCallCancel').addEventListener('click', function() {
     _callModal.hide();
@@ -386,8 +383,8 @@ const isStaff = user.role === 'staff';
   /* ── Call modal ──────────────────────────── */
   window.showDetailCallModal = function(mobile) {
     _mobile = mobile;
-    detailOutcomeSel.value = '';
-    detailConfirmBtn.disabled = true;
+    detailOutcomeSel.value = 'Connected';
+    detailConfirmBtn.disabled = false;
     if (!_callModal) _callModal = new bootstrap.Modal(document.getElementById('detailCallModal'));
     _callModal.show();
   };

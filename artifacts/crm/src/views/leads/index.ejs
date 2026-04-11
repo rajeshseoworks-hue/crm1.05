@@ -401,7 +401,7 @@ const currentPerPage = filters.per_page || '25';
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline-secondary" id="callModalCancel">Cancel</button>
-        <button type="button" id="callModalConfirm" class="btn btn-success" disabled><i class="bi bi-telephone me-1"></i>Log &amp; Call</button>
+        <button type="button" id="callModalConfirm" class="btn btn-success"><i class="bi bi-telephone me-1"></i>Log &amp; Call</button>
       </div>
     </div>
   </div>
@@ -688,9 +688,6 @@ document.getElementById('bulkForm').addEventListener('submit', function(e) {
   var callOutcomeSel = document.getElementById('callOutcome');
   var callConfirmBtn = document.getElementById('callModalConfirm');
 
-  callOutcomeSel.addEventListener('change', function() {
-    callConfirmBtn.disabled = !this.value;
-  });
 
   document.getElementById('callModalCancel').addEventListener('click', function() {
     _callModal.hide();
@@ -699,8 +696,8 @@ document.getElementById('bulkForm').addEventListener('submit', function(e) {
   window.showCallModal = function(leadId, mobile) {
     _callLeadId = leadId;
     _callMobile = mobile;
-    callOutcomeSel.value = '';
-    callConfirmBtn.disabled = true;
+    callOutcomeSel.value = 'Connected';
+    callConfirmBtn.disabled = false;
     if (!_callModal) _callModal = new bootstrap.Modal(document.getElementById('callModal'));
     _callModal.show();
   };

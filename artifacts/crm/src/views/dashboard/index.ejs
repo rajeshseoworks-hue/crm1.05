@@ -481,7 +481,7 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline-secondary" id="dashCallCancel">Cancel</button>
-        <button type="button" id="dashCallConfirm" class="btn btn-success" disabled><i class="bi bi-telephone me-1"></i>Log &amp; Call</button>
+        <button type="button" id="dashCallConfirm" class="btn btn-success"><i class="bi bi-telephone me-1"></i>Log &amp; Call</button>
       </div>
     </div>
   </div>
@@ -494,10 +494,6 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
   var outcomeSel = document.getElementById('dashCallOutcome');
   var confirmBtn = document.getElementById('dashCallConfirm');
 
-  outcomeSel.addEventListener('change', function() {
-    confirmBtn.disabled = !this.value;
-  });
-
   document.getElementById('dashCallCancel').addEventListener('click', function() {
     _dashModal.hide();
   });
@@ -505,8 +501,8 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
   window.dashShowCallModal = function(leadId, mobile) {
     _dashLeadId = leadId;
     _dashMobile = mobile;
-    outcomeSel.value = '';
-    confirmBtn.disabled = true;
+    outcomeSel.value = 'Connected';
+    confirmBtn.disabled = false;
     if (!_dashModal) _dashModal = new bootstrap.Modal(document.getElementById('dashCallModal'));
     _dashModal.show();
   };
