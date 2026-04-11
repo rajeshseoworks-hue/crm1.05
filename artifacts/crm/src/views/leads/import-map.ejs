@@ -94,7 +94,7 @@
           <label class="form-label" style="font-size:.87rem;"><%= cf.field_label %>
             <% if (cf.field_type) { %><span class="text-muted" style="font-size:.78rem;">(<%= cf.field_type %>)</span><% } %>
           </label>
-          <select name="cf[<%= cf.id %>]" class="form-select form-select-sm cf-source-sel" data-cfid="<%= cf.id %>">
+          <select name="cf_<%= cf.id %>" class="form-select form-select-sm cf-source-sel" data-cfid="<%= cf.id %>">
             <%- colOpts(csvHeaders, cf.autoMatch) %>
             <option value="__fixed__">✏️ Use fixed value for all rows</option>
           </select>
@@ -104,7 +104,7 @@
           </div>
           <% } %>
           <input type="text"
-                 name="cf_fixed[<%= cf.id %>]"
+                 name="cf_fixed_<%= cf.id %>"
                  id="cf_fixed_<%= cf.id %>"
                  class="form-control form-control-sm mt-1 cf-fixed-input"
                  placeholder="Fixed value for all leads"

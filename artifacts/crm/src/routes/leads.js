@@ -463,8 +463,9 @@ router.post('/import/execute', requireAuth, async (req, res) => {
 
   const { project_id, source, status, assigned_to } = req.body;
   const map = req.body.map || {};
-  const cfMap = req.body.cf || {};
-  const cfFixed = req.body.cf_fixed || {};
+  // Custom field mappings use flat keys (cf_ID / cf_fixed_ID) to avoid
+  // qs parsing numeric bracket keys as array indices.
+  const body = req.body;
 
   if (!project_id || !source) {
     fs.unlink(fileInfo.path, () => {});
@@ -496,10 +497,12 @@ router.post('/import/execute', requireAuth, async (req, res) => {
       [project_id]
     );
 
-    // DEBUG — printed once, removed after fix is confirmed
+    // DEBUG — temporary, remove after confirmed working
     console.log('[IMPORT DEBUG] project_id:', project_id);
-    console.log('[IMPORT DEBUG] cfMap:', JSON.stringify(cfMap));
     console.log('[IMPORT DEBUG] customFields:', JSON.stringify(customFields));
+    customFields.forEach(cf => {
+      console.log(`[IMPORT DEBUG] cf_${cf.id} =>`, body['cf_' + cf.id], '| fixed:', body['cf_fixed_' + cf.id]);
+    });
     if (rows.length > 0) {
       console.log('[IMPORT DEBUG] row[0] keys:', Object.keys(rows[0]));
       console.log('[IMPORT DEBUG] row[0]:', JSON.stringify(rows[0]));
@@ -562,18 +565,18 @@ router.post('/import/execute', requireAuth, async (req, res) => {
         if (!leadId) { skipped++; continue; }
 
         for (const cf of customFields) {
-          const cfId = String(cf.id);
-          const colChoice = cfMap[cfId];
+          const colChoice = body['cf_' + cf.id];
           let cfValue = null;
 
           if (colChoice === '__fixed__') {
-            cfValue = cfFixed[cfId] ? cfFixed[cfId].trim() : null;
+            const fixedVal = body['cf_fixed_' + cf.id];
+            cfValue = fixedVal ? String(fixedVal).trim() : null;
           } else if (colChoice && colChoice !== '__skip__') {
             cfValue = get(colChoice);
           }
 
           // DEBUG
-          if (i === 0) console.log(`[IMPORT DEBUG] cf id=${cfId} field_name="${cf.field_name}" colChoice="${colChoice}" cfValue="${cfValue}"`);
+          if (i === 0) console.log(`[IMPORT DEBUG] cf id=${cf.id} colChoice="${colChoice}" cfValue="${cfValue}"`);
 
           if (cfValue) {
             await execute(
