@@ -71,6 +71,15 @@ const currentPerPage = filters.per_page || '25';
         </select>
       </div>
       <div class="col-6 col-md-3 col-lg-2">
+        <label class="form-label mb-1">Interest</label>
+        <select name="interest_level" class="form-select form-select-sm">
+          <option value="">All</option>
+          <option value="HOT" <%= filters.interest_level === 'HOT' ? 'selected' : '' %> style="color:#ef4444;">🔥 HOT</option>
+          <option value="WARM" <%= filters.interest_level === 'WARM' ? 'selected' : '' %> style="color:#f59e0b;">♨ WARM</option>
+          <option value="COLD" <%= filters.interest_level === 'COLD' ? 'selected' : '' %> style="color:#3b82f6;">❄ COLD</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-3 col-lg-2">
         <label class="form-label mb-1">Follow-up</label>
         <select name="followup_type" class="form-select form-select-sm">
           <option value="">All</option>
@@ -159,7 +168,7 @@ const currentPerPage = filters.per_page || '25';
         <thead>
           <tr>
             <% if (canBulk) { %><th style="width:36px;"><input type="checkbox" class="form-check-input" id="selectAll" title="Select all"></th><% } %>
-            <th>#</th><th>Name</th><th>Mobile</th><th>Project</th><th>Source</th><th>Assigned</th><th>Status</th><th>Follow-up</th><th>Actions</th>
+            <th>#</th><th>Name</th><th>Mobile</th><th>Project</th><th>Source</th><th>Assigned</th><th>Interest</th><th>Status</th><th>Follow-up</th><th>Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -179,6 +188,16 @@ const currentPerPage = filters.per_page || '25';
                 <td><small><%= lead.project_name %></small></td>
                 <td><small><%= lead.source || '-' %></small></td>
                 <td><small><%= lead.assigned_name || '-' %></small></td>
+                <td>
+                  <% if (lead.interest_level) { %>
+                    <span class="badge interest-badge-<%= lead.interest_level.toLowerCase() %>" style="font-size:.7rem; cursor:pointer;" title="Click to change"
+                      onclick="showInterestModal(<%= lead.id %>, '<%= lead.interest_level %>')">
+                      <%= lead.interest_level === 'HOT' ? '🔥' : (lead.interest_level === 'WARM' ? '♨' : '❄') %> <%= lead.interest_level %>
+                    </span>
+                  <% } else { %>
+                    <button class="btn btn-xs btn-outline-secondary btn-sm py-0 px-1" style="font-size:.7rem;" onclick="showInterestModal(<%= lead.id %>, '')">Set</button>
+                  <% } %>
+                </td>
                 <td>
                   <button class="badge badge-status-<%= statusColorMap[lead.status] || 'secondary' %> qs-btn" data-lead-id="<%= lead.id %>" data-current-status="<%= lead.status %>">
                     <%= lead.status %> <i class="bi bi-chevron-down qs-chevron"></i>
@@ -203,13 +222,13 @@ const currentPerPage = filters.per_page || '25';
                     data-lead-id="<%= lead.id %>" data-lead-name="<%= lead.full_name %>"
                     data-assigned-id="<%= lead.assigned_to || '' %>"><i class="bi bi-person-check"></i></button>
                   <% } %>
-                  <a href="tel:<%= lead.mobile %>" class="btn btn-xs btn-outline-success btn-sm py-0 px-1" title="Call"><i class="bi bi-telephone"></i></a>
-                  <a href="#" onclick="window.open(waUrl('<%= lead.mobile %>',{name:'<%= (lead.full_name||'').replace(/'/g,"\\'") %>',phone:'<%= lead.mobile %>',project:'<%= (lead.project_name||'').replace(/'/g,"\\'") %>',status:'<%= (lead.status||'').replace(/'/g,"\\'") %>',assigned_to:'<%= (lead.assigned_name||'').replace(/'/g,"\\'") %>'}));return false;" class="btn btn-xs btn-sm py-0 px-1 text-white" title="WhatsApp" style="background:#25D366;border-color:#25D366;"><i class="bi bi-whatsapp"></i></a>
+                  <button type="button" class="btn btn-xs btn-outline-success btn-sm py-0 px-1" title="Call" onclick="showCallModal(<%= lead.id %>, '<%= lead.mobile %>')"><i class="bi bi-telephone"></i></button>
+                  <a href="#" onclick="logWaClick(<%= lead.id %>, '<%= lead.mobile %>',{name:'<%= (lead.full_name||'').replace(/'/g,"\\'") %>',phone:'<%= lead.mobile %>',project:'<%= (lead.project_name||'').replace(/'/g,"\\'") %>',status:'<%= (lead.status||'').replace(/'/g,"\\'") %>',assigned_to:'<%= (lead.assigned_name||'').replace(/'/g,"\\'") %>'});return false;" class="btn btn-xs btn-sm py-0 px-1 text-white" title="WhatsApp" style="background:#25D366;border-color:#25D366;"><i class="bi bi-whatsapp"></i></a>
                 </td>
               </tr>
             <% }); %>
           <% } else { %>
-            <tr><td colspan="<%= canBulk ? 10 : 9 %>" class="empty-state"><i class="bi bi-inbox"></i>No leads found. <a href="/leads/new">Add the first lead</a>.</td></tr>
+            <tr><td colspan="<%= canBulk ? 11 : 10 %>" class="empty-state"><i class="bi bi-inbox"></i>No leads found. <a href="/leads/new">Add the first lead</a>.</td></tr>
           <% } %>
         </tbody>
       </table>
@@ -231,6 +250,9 @@ const currentPerPage = filters.per_page || '25';
                   <% if (user.role !== 'staff' && lead.track_count > 0) { %><span class="badge ms-1" style="background:#7c3aed; font-size:.65rem;"><i class="bi bi-people-fill"></i> <%= lead.track_count %></span><% } %>
                   <div class="lead-meta"><%= lead.project_name %> &middot; <%= lead.source || 'No source' %></div>
                   <div class="lead-meta"><%= lead.assigned_name || 'Unassigned' %></div>
+                  <% if (lead.interest_level) { %>
+                    <span class="badge interest-badge-<%= lead.interest_level.toLowerCase() %>" style="font-size:.65rem; cursor:pointer;" onclick="showInterestModal(<%= lead.id %>, '<%= lead.interest_level %>')"><%= lead.interest_level === 'HOT' ? '🔥' : (lead.interest_level === 'WARM' ? '♨' : '❄') %> <%= lead.interest_level %></span>
+                  <% } %>
                 </div>
               </div>
               <button class="badge badge-status-<%= statusColorMap[lead.status] || 'secondary' %> qs-btn" style="font-size:.8rem;" data-lead-id="<%= lead.id %>" data-current-status="<%= lead.status %>">
@@ -245,8 +267,8 @@ const currentPerPage = filters.per_page || '25';
                 <% if (lead.next_followup_date) { %><i class="bi bi-calendar3 me-1"></i><%= String(lead.next_followup_date).slice(0,10) %><% if (isOverdue) { %> <i class="bi bi-exclamation-triangle-fill"></i><% } %><% } %>
               </span>
               <div class="lead-actions" style="margin-top:0;">
-                <a href="tel:<%= lead.mobile %>" class="btn btn-outline-success"><i class="bi bi-telephone"></i></a>
-                <a href="#" onclick="window.open(waUrl('<%= lead.mobile %>',{name:'<%= (lead.full_name||'').replace(/'/g,"\\'") %>',phone:'<%= lead.mobile %>',project:'<%= (lead.project_name||'').replace(/'/g,"\\'") %>',status:'<%= (lead.status||'').replace(/'/g,"\\'") %>',assigned_to:'<%= (lead.assigned_name||'').replace(/'/g,"\\'") %>'}));return false;" class="btn text-white" style="background:#25D366;"><i class="bi bi-whatsapp"></i></a>
+                <button type="button" class="btn btn-outline-success" onclick="showCallModal(<%= lead.id %>, '<%= lead.mobile %>')"><i class="bi bi-telephone"></i></button>
+                <a href="#" onclick="logWaClick(<%= lead.id %>, '<%= lead.mobile %>',{name:'<%= (lead.full_name||'').replace(/'/g,"\\'") %>',phone:'<%= lead.mobile %>',project:'<%= (lead.project_name||'').replace(/'/g,"\\'") %>',status:'<%= (lead.status||'').replace(/'/g,"\\'") %>',assigned_to:'<%= (lead.assigned_name||'').replace(/'/g,"\\'") %>'});return false;" class="btn text-white" style="background:#25D366;"><i class="bi bi-whatsapp"></i></a>
                 <button type="button" class="btn btn-outline-warning"
                   data-bs-toggle="modal" data-bs-target="#remarkModal"
                   data-lead-id="<%= lead.id %>" data-lead-name="<%= lead.full_name %>"><i class="bi bi-chat-left-text"></i></button>
@@ -353,6 +375,54 @@ const currentPerPage = filters.per_page || '25';
           <button type="submit" class="btn btn-primary">Set Follow-up</button>
         </div>
       </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="callModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-telephone-fill text-success me-2"></i>Log Call</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <label class="form-label">Call Outcome <span class="text-muted" style="font-size:.82rem;">(optional)</span></label>
+        <select id="callOutcome" class="form-select">
+          <option value="">— Select outcome —</option>
+          <option value="Connected">Connected</option>
+          <option value="Not Reachable">Not Reachable</option>
+          <option value="Call Back Later">Call Back Later</option>
+          <option value="Interested">Interested</option>
+          <option value="Not Interested">Not Interested</option>
+          <option value="Switched Off">Switched Off</option>
+          <option value="Busy">Busy</option>
+        </select>
+        <small class="text-muted d-block mt-2"><i class="bi bi-info-circle me-1"></i>Click "Log &amp; Call" to dial and record this call in the activity log.</small>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" id="callModalConfirm" class="btn btn-success"><i class="bi bi-telephone me-1"></i>Log &amp; Call</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="interestModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Set Interest Level</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body pb-2">
+        <div class="d-grid gap-2">
+          <button class="btn interest-level-btn" data-level="HOT" style="background:#fef2f2; color:#ef4444; border:2px solid #ef4444; font-weight:700; font-size:1.05rem;">🔥 HOT</button>
+          <button class="btn interest-level-btn" data-level="WARM" style="background:#fffbeb; color:#f59e0b; border:2px solid #f59e0b; font-weight:700; font-size:1.05rem;">♨ WARM</button>
+          <button class="btn interest-level-btn" data-level="COLD" style="background:#eff6ff; color:#3b82f6; border:2px solid #3b82f6; font-weight:700; font-size:1.05rem;">❄ COLD</button>
+          <button class="btn interest-level-btn btn-outline-secondary" data-level="" style="font-size:.88rem;">Clear / None</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -607,6 +677,73 @@ document.getElementById('bulkForm').addEventListener('submit', function(e) {
     });
   });
 })();
+
+var _callLeadId = null, _callMobile = null;
+function showCallModal(leadId, mobile) {
+  _callLeadId = leadId;
+  _callMobile = mobile;
+  document.getElementById('callOutcome').value = '';
+  var m = new bootstrap.Modal(document.getElementById('callModal'));
+  m.show();
+}
+
+document.getElementById('callModalConfirm').addEventListener('click', function() {
+  var outcome = document.getElementById('callOutcome').value;
+  var btn = this;
+  btn.disabled = true;
+  btn.textContent = 'Logging…';
+  fetch('/leads/' + _callLeadId + '/log-call', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ outcome: outcome })
+  }).then(function(r) { return r.json(); }).then(function(data) {
+    btn.disabled = false;
+    btn.textContent = 'Log & Call';
+    bootstrap.Modal.getInstance(document.getElementById('callModal')).hide();
+    if (data.ok) {
+      window.location.href = 'tel:' + _callMobile;
+    } else {
+      alert('Failed to log call.');
+    }
+  }).catch(function() {
+    btn.disabled = false;
+    btn.textContent = 'Log & Call';
+    bootstrap.Modal.getInstance(document.getElementById('callModal')).hide();
+    window.location.href = 'tel:' + _callMobile;
+  });
+});
+
+function logWaClick(leadId, mobile, vars) {
+  fetch('/leads/' + leadId + '/log-whatsapp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({})
+  }).catch(function(){});
+  window.open(waUrl(mobile, vars));
+}
+
+var _interestLeadId = null;
+function showInterestModal(leadId, current) {
+  _interestLeadId = leadId;
+  document.querySelectorAll('.interest-level-btn').forEach(function(btn) {
+    btn.classList.toggle('active', btn.dataset.level === current);
+  });
+  new bootstrap.Modal(document.getElementById('interestModal')).show();
+}
+
+document.querySelectorAll('.interest-level-btn').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    var level = this.dataset.level;
+    fetch('/leads/' + _interestLeadId + '/interest', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      body: JSON.stringify({ level: level })
+    }).then(function(r) { return r.json(); }).then(function(d) {
+      if (d.ok) { location.reload(); }
+    });
+    bootstrap.Modal.getInstance(document.getElementById('interestModal')).hide();
+  });
+});
 </script>
 
 <style>
@@ -684,4 +821,8 @@ document.getElementById('bulkForm').addEventListener('submit', function(e) {
   width: 16px;
   height: 16px;
 }
+.interest-badge-hot { background: #ef4444; color: #fff; }
+.interest-badge-warm { background: #f59e0b; color: #fff; }
+.interest-badge-cold { background: #3b82f6; color: #fff; }
+.interest-level-btn.active { box-shadow: 0 0 0 3px rgba(0,0,0,.25); }
 </style>

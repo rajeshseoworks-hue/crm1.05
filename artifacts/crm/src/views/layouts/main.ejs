@@ -205,6 +205,9 @@
       <a href="/sources" class="nav-link <%= (title && title.includes('Source')) ? 'active' : '' %>"><i class="bi bi-broadcast"></i> Lead Sources</a>
       <a href="/integrations" class="nav-link <%= (title && title.includes('Integration')) ? 'active' : '' %>"><i class="bi bi-plug-fill"></i> Integrations</a>
       <% } %>
+      <% if (user && (user.role === 'admin' || user.role === 'manager')) { %>
+      <a href="/leaderboard" class="nav-link <%= (title && title.includes('Leaderboard')) ? 'active' : '' %>"><i class="bi bi-trophy-fill" style="color:#f59e0b;"></i> Leaderboard</a>
+      <% } %>
       <div class="nav-section">Reports</div>
       <% if (user && user.role === 'staff') { %>
       <a href="/reports/my-performance" class="nav-link <%= (title && title.includes('Performance')) ? 'active' : '' %>"><i class="bi bi-graph-up-arrow"></i> My Performance</a>

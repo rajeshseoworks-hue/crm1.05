@@ -50,8 +50,8 @@ const isStaff = user.role === 'staff';
           <div class="col-6 col-sm-6">
             <small class="detail-label">Mobile</small>
             <div class="d-flex gap-2 flex-wrap">
-              <a href="tel:<%= lead.mobile %>" class="btn btn-sm btn-outline-success" style="font-size:.9rem; padding:4px 12px;"><i class="bi bi-telephone me-1"></i><%= lead.mobile %></a>
-              <a href="#" onclick="window.open(waUrl('<%= lead.mobile %>',{name:'<%= (lead.full_name||'').replace(/'/g,"\\'") %>',phone:'<%= lead.mobile %>',project:'<%= (lead.project_name||'').replace(/'/g,"\\'") %>',status:'<%= (trackStatus||'').replace(/'/g,"\\'") %>',assigned_to:'<%= (lead.assigned_name||'').replace(/'/g,"\\'") %>'}));return false;" class="btn btn-sm text-white" style="font-size:.9rem; padding:4px 12px; background:#25D366;"><i class="bi bi-whatsapp"></i></a>
+              <button type="button" class="btn btn-sm btn-outline-success" style="font-size:.9rem; padding:4px 12px;" onclick="showDetailCallModal('<%= lead.mobile %>')"><i class="bi bi-telephone me-1"></i><%= lead.mobile %></button>
+              <a href="#" onclick="detailLogWa('<%= lead.mobile %>',{name:'<%= (lead.full_name||'').replace(/'/g,"\\'") %>',phone:'<%= lead.mobile %>',project:'<%= (lead.project_name||'').replace(/'/g,"\\'") %>',status:'<%= (trackStatus||'').replace(/'/g,"\\'") %>',assigned_to:'<%= (lead.assigned_name||'').replace(/'/g,"\\'") %>'});return false;" class="btn btn-sm text-white" style="font-size:.9rem; padding:4px 12px; background:#25D366;"><i class="bi bi-whatsapp"></i></a>
             </div>
           </div>
           <% if (lead.alternate_mobile) { %>
@@ -63,6 +63,20 @@ const isStaff = user.role === 'staff';
           <% if (lead.city) { %><div class="col-6"><small class="detail-label">City</small><div style="font-size:.95rem;"><%= lead.city %></div></div><% } %>
           <% if (lead.budget) { %><div class="col-6"><small class="detail-label">Budget</small><div style="font-size:.95rem;"><%= lead.budget %></div></div><% } %>
           <div class="col-6"><small class="detail-label">Lead Date</small><div style="font-size:.95rem;"><%= lead.created_at ? String(lead.created_at).slice(0,10) : '-' %></div></div>
+          <div class="col-12">
+            <small class="detail-label">Interest Level</small>
+            <div class="d-flex gap-2 mt-1 flex-wrap">
+              <button type="button" class="btn btn-sm detail-interest-btn <%= lead.interest_level === 'HOT' ? 'active' : '' %>" data-level="HOT"
+                style="background:<%= lead.interest_level === 'HOT' ? '#ef4444' : '#fef2f2' %>; color:<%= lead.interest_level === 'HOT' ? '#fff' : '#ef4444' %>; border:2px solid #ef4444; font-weight:700; min-width:72px;">🔥 HOT</button>
+              <button type="button" class="btn btn-sm detail-interest-btn <%= lead.interest_level === 'WARM' ? 'active' : '' %>" data-level="WARM"
+                style="background:<%= lead.interest_level === 'WARM' ? '#f59e0b' : '#fffbeb' %>; color:<%= lead.interest_level === 'WARM' ? '#fff' : '#f59e0b' %>; border:2px solid #f59e0b; font-weight:700; min-width:72px;">♨ WARM</button>
+              <button type="button" class="btn btn-sm detail-interest-btn <%= lead.interest_level === 'COLD' ? 'active' : '' %>" data-level="COLD"
+                style="background:<%= lead.interest_level === 'COLD' ? '#3b82f6' : '#eff6ff' %>; color:<%= lead.interest_level === 'COLD' ? '#fff' : '#3b82f6' %>; border:2px solid #3b82f6; font-weight:700; min-width:72px;">❄ COLD</button>
+              <% if (lead.interest_level) { %>
+                <button type="button" class="btn btn-sm btn-outline-secondary detail-interest-btn" data-level="" style="font-size:.8rem;">Clear</button>
+              <% } %>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -143,7 +157,9 @@ const isStaff = user.role === 'staff';
                 <label class="form-label">Status</label>
                 <select name="visit_status" class="form-select form-select-sm">
                   <option value="Planned" <%= !vData.visit_status || vData.visit_status === 'Planned' ? 'selected' : '' %>>Planned</option>
+                  <option value="Confirmed" <%= vData.visit_status === 'Confirmed' ? 'selected' : '' %>>Confirmed</option>
                   <option value="Done" <%= vData.visit_status === 'Done' ? 'selected' : '' %>>Done</option>
+                  <option value="Missed" <%= vData.visit_status === 'Missed' ? 'selected' : '' %>>Missed</option>
                   <option value="Cancelled" <%= vData.visit_status === 'Cancelled' ? 'selected' : '' %>>Cancelled</option>
                 </select>
               </div>
@@ -321,3 +337,88 @@ const isStaff = user.role === 'staff';
     </div>
   </div>
 </div>
+
+<div class="modal fade" id="detailCallModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-telephone-fill text-success me-2"></i>Log Call</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <label class="form-label">Call Outcome <span class="text-muted" style="font-size:.82rem;">(optional)</span></label>
+        <select id="detailCallOutcome" class="form-select">
+          <option value="">— Select outcome —</option>
+          <option value="Connected">Connected</option>
+          <option value="Not Reachable">Not Reachable</option>
+          <option value="Call Back Later">Call Back Later</option>
+          <option value="Interested">Interested</option>
+          <option value="Not Interested">Not Interested</option>
+          <option value="Switched Off">Switched Off</option>
+          <option value="Busy">Busy</option>
+        </select>
+        <small class="text-muted d-block mt-2"><i class="bi bi-info-circle me-1"></i>Click "Log &amp; Call" to dial and record in the activity timeline.</small>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" id="detailCallConfirm" class="btn btn-success"><i class="bi bi-telephone me-1"></i>Log &amp; Call</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+var _detailMobile = null;
+var _detailLeadId = <%= lead.id %>;
+var csrfToken = document.querySelector('meta[name="csrf-token"]') ? document.querySelector('meta[name="csrf-token"]').content : '';
+
+function showDetailCallModal(mobile) {
+  _detailMobile = mobile;
+  document.getElementById('detailCallOutcome').value = '';
+  new bootstrap.Modal(document.getElementById('detailCallModal')).show();
+}
+
+document.getElementById('detailCallConfirm').addEventListener('click', function() {
+  var outcome = document.getElementById('detailCallOutcome').value;
+  var btn = this;
+  btn.disabled = true;
+  btn.textContent = 'Logging…';
+  fetch('/leads/' + _detailLeadId + '/log-call', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ outcome: outcome })
+  }).then(function(r) { return r.json(); }).then(function(data) {
+    btn.disabled = false;
+    btn.textContent = 'Log & Call';
+    bootstrap.Modal.getInstance(document.getElementById('detailCallModal')).hide();
+    window.location.href = 'tel:' + _detailMobile;
+  }).catch(function() {
+    btn.disabled = false;
+    btn.textContent = 'Log & Call';
+    bootstrap.Modal.getInstance(document.getElementById('detailCallModal')).hide();
+    window.location.href = 'tel:' + _detailMobile;
+  });
+});
+
+function detailLogWa(mobile, vars) {
+  fetch('/leads/' + _detailLeadId + '/log-whatsapp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({})
+  }).catch(function(){});
+  window.open(waUrl(mobile, vars));
+}
+
+document.querySelectorAll('.detail-interest-btn').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    var level = this.dataset.level;
+    fetch('/leads/' + _detailLeadId + '/interest', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      body: JSON.stringify({ level: level })
+    }).then(function(r) { return r.json(); }).then(function(d) {
+      if (d.ok) { location.reload(); }
+    });
+  });
+});
+</script>

@@ -1,0 +1,161 @@
+Add the following performance and activity tracking features into my existing Leads CRM.
+
+IMPORTANT:
+- Do not rebuild CRM
+- Do not change existing core flow
+- Keep everything lightweight and practical
+- Focus on real sales usage, not complex systems
+
+==================================================
+FEATURE 1: CALL CLICK = AUTO CALL ACTIVITY LOG
+==================================================
+
+CONCEPT:
+Whenever a staff clicks the “Call” button on a lead:
+
+- System should automatically log a call activity
+- No manual entry required
+
+LOG SHOULD STORE:
+- user_id
+- lead_id
+- action_type = "call"
+- timestamp
+
+OPTIONAL (if simple):
+After call click, allow quick selection:
+- Not Picked
+- Busy
+- Interested
+- Call Back
+
+MAIN RULE:
+Even if no selection is done, call click itself must be logged.
+
+==================================================
+FEATURE 2: CLIENT INTEREST LEVEL
+==================================================
+
+CONCEPT:
+Add a separate field for “Interest Level” (independent from status)
+
+OPTIONS:
+- HOT
+- WARM
+- COLD
+
+RULES:
+- Staff can update it anytime
+- It should be visible in leads table
+- It should be filterable
+- It should not replace existing status system
+
+==================================================
+FEATURE 3: VISIT CONFIRMATION TRACKING
+==================================================
+
+CONCEPT:
+Visit tracking must be more detailed.
+
+Add separate visit stages:
+
+- Visit Planned
+- Visit Confirmed
+- Visit Done
+- Visit Missed
+
+RULES:
+- Staff should be able to update visit stage easily
+- Visit status should not be confused with general lead status
+- Each stage update should be logged as activity
+
+==================================================
+FEATURE 4: LAST CONTACT TIME TRACKING
+==================================================
+
+CONCEPT:
+Each lead should automatically track latest interaction timestamps.
+
+FIELDS REQUIRED:
+- last_call_time
+- last_whatsapp_time
+- last_update_time
+
+RULES:
+- last_call_time updates when call button is clicked
+- last_whatsapp_time updates when WhatsApp button is clicked
+- last_update_time updates when any remark/status/follow-up is updated
+
+These fields should always reflect latest activity.
+
+==================================================
+FEATURE 5: QUICK NOTES + QUICK STATUS (WITHOUT OPENING LEAD)
+==================================================
+
+CONCEPT:
+Allow staff to update lead quickly from list view without opening full lead page.
+
+ACTIONS:
+- Add short remark
+- Update status
+- Set quick follow-up (optional)
+
+RULES:
+- Should be fast and minimal input
+- Should update lead immediately
+- Should log activity
+- Should update last_update_time
+
+==================================================
+FEATURE 6: PERFORMANCE RANKING (DAILY LEADERBOARD)
+==================================================
+
+CONCEPT:
+Create a simple daily performance leaderboard for motivation.
+
+METRICS TO TRACK:
+- total calls (based on call click logs)
+- total follow-ups (status/remark updates)
+- total visits planned
+- total visits done
+
+LEADERBOARD SHOULD SHOW:
+- Staff Name
+- Calls Done
+- Follow-ups Done
+- Visits Planned
+- Visits Done
+
+SORTING:
+- default sort by most productive metric (calls or visits)
+
+RULES:
+- Only count activity for selected date (default = today)
+- Must be based on actual logged activity, not manual entry
+- No complex analytics needed
+- Keep it simple table-based
+
+==================================================
+GLOBAL RULES
+==================================================
+
+- All actions must be activity-driven (log-based)
+- Do not rely on manual reporting
+- Do not create heavy reporting engine
+- Keep everything simple and fast
+- Do not break existing CRM structure
+- Integrate into current lead system cleanly
+
+==================================================
+MAIN GOAL
+==================================================
+
+Turn the CRM into a real sales execution system where:
+
+- Every call is tracked automatically
+- Every action updates lead activity
+- Staff can work faster
+- Admin and manager can monitor real performance
+- No fake reporting possible
+
+Implement only these features inside current CRM.

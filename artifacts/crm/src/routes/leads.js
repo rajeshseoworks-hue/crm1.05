@@ -145,7 +145,7 @@ router.get('/staff-for-project/:projectId', requireAuth, async (req, res) => {
 
 router.get('/', requireAuth, async (req, res) => {
   const user = req.session.user;
-  const { status, project_id, assigned_to, manager_id, source, date_from, date_to, followup_type, search, page } = req.query;
+  const { status, project_id, assigned_to, manager_id, source, date_from, date_to, followup_type, search, page, interest_level } = req.query;
   const scope = buildLeadScope(user);
   const conditions = [scope.where];
   const params = [...scope.params];
@@ -173,6 +173,7 @@ router.get('/', requireAuth, async (req, res) => {
   else if (followup_type === 'tomorrow') { conditions.push('DATE(l.next_followup_date) = ?'); params.push(tomorrow); }
   else if (followup_type === 'old') { conditions.push('l.next_followup_date < DATE_SUB(?, INTERVAL 7 DAY) AND l.next_followup_date IS NOT NULL'); params.push(today); }
   else if (followup_type === 'none') { conditions.push('l.next_followup_date IS NULL'); }
+  if (interest_level) { conditions.push('l.interest_level = ?'); params.push(interest_level); }
 
   const whereStr = conditions.join(' AND ');
   const pageNum = Math.max(1, parseInt(page) || 1);
@@ -197,7 +198,7 @@ router.get('/', requireAuth, async (req, res) => {
 
     const leads = await query(`
       SELECT l.id, l.full_name, l.mobile, ${statusCol}, l.source, ${followupCol}, l.created_at,
-             ${remarkCol}, l.assigned_to, p.name as project_name, u.name as assigned_name
+             ${remarkCol}, l.assigned_to, p.name as project_name, u.name as assigned_name, l.interest_level
              ${trackCols} ${multiTrackCol}
       FROM leads l
       LEFT JOIN projects p ON l.project_id = p.id
@@ -239,7 +240,7 @@ router.get('/', requireAuth, async (req, res) => {
       managers,
       sources,
       statuses,
-      filters: { status, project_id, assigned_to, manager_id, source, date_from, date_to, followup_type, search, per_page: perPage || '25' },
+      filters: { status, project_id, assigned_to, manager_id, source, date_from, date_to, followup_type, search, per_page: perPage || '25', interest_level },
       pagination: { page: pageNum, totalPages: showAll ? 1 : totalPages, total, limit, showAll }
     });
   } catch (err) {
@@ -792,7 +793,7 @@ router.post('/:id/remark', requireAuth, async (req, res) => {
       }
     }
 
-    await execute('UPDATE leads SET last_remark = ?, updated_at = NOW() WHERE id = ?', [remark, leadId]);
+    await execute('UPDATE leads SET last_remark = ?, last_update_time = NOW(), updated_at = NOW() WHERE id = ?', [remark, leadId]);
     await logActivity(leadId, user.id, 'Remark Added', remark);
     req.flash('success', 'Remark added.');
   } catch (err) {
@@ -829,10 +830,10 @@ router.post('/:id/followup', requireAuth, async (req, res) => {
     }
 
     if (remark) {
-      await execute('UPDATE leads SET next_followup_date=?, next_followup_time=?, last_remark=?, followup_notified=false, updated_at=NOW() WHERE id=?',
+      await execute('UPDATE leads SET next_followup_date=?, next_followup_time=?, last_remark=?, followup_notified=false, last_update_time=NOW(), updated_at=NOW() WHERE id=?',
         [next_followup_date, next_followup_time || null, remark, leadId]);
     } else {
-      await execute('UPDATE leads SET next_followup_date=?, next_followup_time=?, followup_notified=false, updated_at=NOW() WHERE id=?',
+      await execute('UPDATE leads SET next_followup_date=?, next_followup_time=?, followup_notified=false, last_update_time=NOW(), updated_at=NOW() WHERE id=?',
         [next_followup_date, next_followup_time || null, leadId]);
     }
     await logActivity(leadId, user.id, 'Follow-up Set', `Next follow-up: ${next_followup_date} ${next_followup_time || ''}${remark ? ' — ' + remark : ''}`);
@@ -1033,12 +1034,65 @@ router.post('/:id/quick-status', requireAuth, async (req, res) => {
       }
     }
 
-    await execute('UPDATE leads SET status = ?, followup_notified = false, updated_at = NOW() WHERE id = ?', [status, leadId]);
+    await execute('UPDATE leads SET status = ?, followup_notified = false, last_update_time = NOW(), updated_at = NOW() WHERE id = ?', [status, leadId]);
     await logActivity(leadId, user.id, 'Status Changed', `"${prevStatus}" → "${status}"`);
     res.json({ ok: true, status, color: validStatus.color });
   } catch (err) {
     console.error('Quick status error:', err);
     res.status(500).json({ ok: false, error: 'Failed to update status.' });
+  }
+});
+
+router.post('/:id/log-call', requireAuth, async (req, res) => {
+  const user = req.session.user;
+  const leadId = req.params.id;
+  const { outcome } = req.body;
+  try {
+    const lead = await authorizedLead(leadId, user);
+    if (!lead) return res.status(lead === null ? 404 : 403).json({ ok: false, error: lead === null ? 'Lead not found.' : 'Access denied.' });
+    await execute('INSERT INTO lead_call_logs (lead_id, user_id, outcome) VALUES (?,?,?)', [leadId, user.id, outcome || null]);
+    await execute('UPDATE leads SET last_call_time = NOW(), last_update_time = NOW(), updated_at = NOW() WHERE id = ?', [leadId]);
+    const outcomeText = outcome ? ` — ${outcome}` : '';
+    await logActivity(leadId, user.id, 'Call Made', `Called by ${user.name}${outcomeText}`);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Log call error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to log call.' });
+  }
+});
+
+router.post('/:id/log-whatsapp', requireAuth, async (req, res) => {
+  const user = req.session.user;
+  const leadId = req.params.id;
+  try {
+    const lead = await authorizedLead(leadId, user);
+    if (!lead) return res.status(lead === null ? 404 : 403).json({ ok: false });
+    await execute('UPDATE leads SET last_whatsapp_time = NOW(), last_update_time = NOW(), updated_at = NOW() WHERE id = ?', [leadId]);
+    await logActivity(leadId, user.id, 'WhatsApp Sent', `WhatsApp initiated by ${user.name}`);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Log WhatsApp error:', err);
+    res.status(500).json({ ok: false });
+  }
+});
+
+router.post('/:id/interest', requireAuth, async (req, res) => {
+  const user = req.session.user;
+  const leadId = req.params.id;
+  const { level } = req.body;
+  const validLevels = ['HOT', 'WARM', 'COLD', ''];
+  if (!validLevels.includes(level || '')) return res.status(400).json({ ok: false, error: 'Invalid level.' });
+  try {
+    const lead = await authorizedLead(leadId, user);
+    if (!lead) return res.status(lead === null ? 404 : 403).json({ ok: false });
+    await execute('UPDATE leads SET interest_level = ?, last_update_time = NOW(), updated_at = NOW() WHERE id = ?', [level || null, leadId]);
+    if (lead.interest_level !== (level || null)) {
+      await logActivity(leadId, user.id, 'Interest Level', `Set to "${level || 'None'}" by ${user.name}`);
+    }
+    res.json({ ok: true, level: level || null });
+  } catch (err) {
+    console.error('Interest level error:', err);
+    res.status(500).json({ ok: false });
   }
 });
 

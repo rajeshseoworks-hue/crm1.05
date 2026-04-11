@@ -1,0 +1,114 @@
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+  <div>
+    <p style="color:var(--text-secondary); font-size:.88rem; margin:0;">Based on actual logged activity — no manual entry</p>
+  </div>
+  <form method="GET" action="/leaderboard" class="d-flex align-items-center gap-2">
+    <label class="mb-0 fw-semibold" style="font-size:.88rem;">Date:</label>
+    <input type="date" name="date" value="<%= date %>" class="form-control form-control-sm" style="width:auto;" onchange="this.form.submit()">
+  </form>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header d-flex align-items-center justify-content-between">
+    <span><i class="bi bi-trophy-fill me-2" style="color:#f59e0b;"></i>Performance Ranking — <%= date %></span>
+    <small style="color:var(--text-muted);">Auto-refreshes on date change</small>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0" style="font-size:.9rem;">
+      <thead>
+        <tr style="background:var(--card-bg);">
+          <th style="width:50px;">#</th>
+          <th>Staff</th>
+          <th class="text-center"><i class="bi bi-telephone-fill text-success me-1"></i>Calls</th>
+          <th class="text-center"><i class="bi bi-chat-left-text-fill text-warning me-1"></i>Remarks</th>
+          <th class="text-center"><i class="bi bi-calendar-check-fill text-info me-1"></i>Follow-ups</th>
+          <th class="text-center"><i class="bi bi-house-door-fill me-1" style="color:#7c3aed;"></i>Visits<br><small style="font-size:.7rem;">Planned</small></th>
+          <th class="text-center"><i class="bi bi-check-circle-fill text-success me-1"></i>Visits<br><small style="font-size:.7rem;">Done</small></th>
+          <th class="text-center">Score</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (leaderboard && leaderboard.length) { %>
+          <% leaderboard.forEach(function(s, i) { %>
+          <tr style="<%= i === 0 ? 'background:rgba(245,158,11,.07);' : '' %>">
+            <td style="vertical-align:middle;">
+              <% if (i === 0) { %>
+                <i class="bi bi-trophy-fill fs-5" style="color:#f59e0b;" title="1st Place"></i>
+              <% } else if (i === 1) { %>
+                <i class="bi bi-award-fill fs-5" style="color:#94a3b8;" title="2nd Place"></i>
+              <% } else if (i === 2) { %>
+                <i class="bi bi-award-fill fs-5" style="color:#b87333;" title="3rd Place"></i>
+              <% } else { %>
+                <small style="color:#94a3b8; font-weight:600;"><%= i + 1 %></small>
+              <% } %>
+            </td>
+            <td style="vertical-align:middle;">
+              <span class="fw-semibold"><%= s.name %></span>
+              <span class="badge ms-1" style="background:<%= s.role === 'manager' ? '#7c3aed' : '#4361ee' %>; font-size:.63rem;"><%= s.role %></span>
+            </td>
+            <td class="text-center" style="vertical-align:middle;">
+              <% if (s.calls > 0) { %>
+                <span class="fw-bold text-success fs-6"><%= s.calls %></span>
+              <% } else { %>
+                <span style="color:#cbd5e1;">—</span>
+              <% } %>
+            </td>
+            <td class="text-center" style="vertical-align:middle;">
+              <% if (s.remarks > 0) { %>
+                <span class="fw-bold" style="color:#f59e0b;"><%= s.remarks %></span>
+              <% } else { %>
+                <span style="color:#cbd5e1;">—</span>
+              <% } %>
+            </td>
+            <td class="text-center" style="vertical-align:middle;">
+              <% if (s.followups > 0) { %>
+                <span class="fw-bold text-info"><%= s.followups %></span>
+              <% } else { %>
+                <span style="color:#cbd5e1;">—</span>
+              <% } %>
+            </td>
+            <td class="text-center" style="vertical-align:middle;">
+              <% if (s.visits_planned > 0) { %>
+                <span class="fw-bold" style="color:#7c3aed;"><%= s.visits_planned %></span>
+              <% } else { %>
+                <span style="color:#cbd5e1;">—</span>
+              <% } %>
+            </td>
+            <td class="text-center" style="vertical-align:middle;">
+              <% if (s.visits_done > 0) { %>
+                <span class="fw-bold text-success"><%= s.visits_done %></span>
+              <% } else { %>
+                <span style="color:#cbd5e1;">—</span>
+              <% } %>
+            </td>
+            <td class="text-center" style="vertical-align:middle;">
+              <span class="badge <%= s.total > 0 ? 'bg-primary' : 'bg-secondary' %>" style="font-size:.85rem; min-width:32px;"><%= s.total %></span>
+            </td>
+          </tr>
+          <% }); %>
+        <% } else { %>
+          <tr>
+            <td colspan="8" class="text-center py-5" style="color:#94a3b8;">
+              <i class="bi bi-inbox me-2 fs-4"></i>
+              <div class="mt-2">No activity recorded for <%= date %>.</div>
+              <small>Make calls, add remarks, or set follow-ups to see them here.</small>
+            </td>
+          </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card" style="border:none; background:rgba(67,97,238,.04);">
+  <div class="card-body py-2 px-3" style="font-size:.8rem; color:var(--text-secondary);">
+    <i class="bi bi-info-circle me-1 text-primary"></i>
+    <strong>Score = </strong>
+    <span class="text-success"><i class="bi bi-telephone-fill"></i> Calls</span> +
+    <span style="color:#f59e0b;"><i class="bi bi-chat-left-text-fill"></i> Remarks</span> +
+    <span class="text-info"><i class="bi bi-calendar-check-fill"></i> Follow-ups</span> +
+    <span style="color:#7c3aed;"><i class="bi bi-house-door-fill"></i> Visits Planned</span> +
+    <span class="text-success"><i class="bi bi-check-circle-fill"></i> Visits Done</span>.
+    All data is auto-logged — no manual entry possible.
+  </div>
+</div>

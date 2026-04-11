@@ -201,6 +201,40 @@ async function ensureMysqlTables() {
     await query("ALTER TABLE lead_staff_tracks ADD COLUMN followup_notified TINYINT(1) NOT NULL DEFAULT 0");
     console.log('[DB] Added followup_notified to lead_staff_tracks.');
   }
+  if (!(await checkCol('leads', 'interest_level'))) {
+    await query("ALTER TABLE leads ADD COLUMN interest_level VARCHAR(10) NULL");
+    console.log('[DB] Added interest_level to leads.');
+  }
+  if (!(await checkCol('leads', 'last_call_time'))) {
+    await query("ALTER TABLE leads ADD COLUMN last_call_time TIMESTAMP NULL");
+    console.log('[DB] Added last_call_time to leads.');
+  }
+  if (!(await checkCol('leads', 'last_whatsapp_time'))) {
+    await query("ALTER TABLE leads ADD COLUMN last_whatsapp_time TIMESTAMP NULL");
+    console.log('[DB] Added last_whatsapp_time to leads.');
+  }
+  if (!(await checkCol('leads', 'last_update_time'))) {
+    await query("ALTER TABLE leads ADD COLUMN last_update_time TIMESTAMP NULL");
+    console.log('[DB] Added last_update_time to leads.');
+  }
+  if (!(await tableExists('lead_call_logs'))) {
+    console.log('[DB] Creating lead_call_logs...');
+    await query(`
+      CREATE TABLE IF NOT EXISTS lead_call_logs (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        lead_id INT UNSIGNED NOT NULL,
+        user_id INT UNSIGNED NOT NULL,
+        outcome VARCHAR(50) NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_lcl_lead (lead_id),
+        INDEX idx_lcl_user (user_id),
+        INDEX idx_lcl_created (created_at),
+        CONSTRAINT fk_lcl_lead FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE,
+        CONSTRAINT fk_lcl_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+    console.log('[DB] lead_call_logs created.');
+  }
 }
 
 async function ensurePostgresTables() {
@@ -269,6 +303,24 @@ async function ensurePostgresTables() {
 
   await pool.query(`ALTER TABLE leads ADD COLUMN IF NOT EXISTS followup_notified BOOLEAN DEFAULT FALSE`);
   await pool.query(`ALTER TABLE lead_staff_tracks ADD COLUMN IF NOT EXISTS followup_notified BOOLEAN DEFAULT FALSE`);
+  await pool.query(`ALTER TABLE leads ADD COLUMN IF NOT EXISTS interest_level VARCHAR(10)`);
+  await pool.query(`ALTER TABLE leads ADD COLUMN IF NOT EXISTS last_call_time TIMESTAMP`);
+  await pool.query(`ALTER TABLE leads ADD COLUMN IF NOT EXISTS last_whatsapp_time TIMESTAMP`);
+  await pool.query(`ALTER TABLE leads ADD COLUMN IF NOT EXISTS last_update_time TIMESTAMP`);
+
+  const clCheck = await query("SELECT COUNT(*) as cnt FROM information_schema.tables WHERE table_name = 'lead_call_logs'");
+  if (parseInt(clCheck[0].cnt || '0') === 0) {
+    await pool.query(`CREATE TABLE lead_call_logs (
+      id SERIAL PRIMARY KEY,
+      lead_id INTEGER NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      outcome VARCHAR(50),
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS idx_lcl_lead ON lead_call_logs(lead_id)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS idx_lcl_user ON lead_call_logs(user_id)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS idx_lcl_created ON lead_call_logs(created_at)`);
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
