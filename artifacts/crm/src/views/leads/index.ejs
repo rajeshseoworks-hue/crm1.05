@@ -707,25 +707,15 @@ document.getElementById('bulkForm').addEventListener('submit', function(e) {
 
   callConfirmBtn.addEventListener('click', function() {
     var outcome = callOutcomeSel.value;
-    var btn = this;
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Logging…';
-    fetch('/leads/' + _callLeadId + '/log-call', {
+    var mobile = _callMobile;
+    var leadId = _callLeadId;
+    _callModal.hide();
+    window.location.href = 'tel:' + mobile;
+    fetch('/leads/' + leadId + '/log-call', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
       body: JSON.stringify({ outcome: outcome })
-    })
-    .then(function(r) { return r.json(); })
-    .then(function() {
-      btn.innerHTML = '<i class="bi bi-telephone me-1"></i>Log &amp; Call';
-      _callModal.hide();
-      window.location.href = 'tel:' + _callMobile;
-    })
-    .catch(function() {
-      btn.innerHTML = '<i class="bi bi-telephone me-1"></i>Log &amp; Call';
-      _callModal.hide();
-      window.location.href = 'tel:' + _callMobile;
-    });
+    }).catch(function(){});
   });
 
   /* ── WhatsApp log ──────────────────────────────────────── */

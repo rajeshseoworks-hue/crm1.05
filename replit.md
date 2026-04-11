@@ -261,6 +261,11 @@ One lead can be shared with multiple staff at the same time without creating dup
 - Correct pattern: `var csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';`
 - For multipart file upload forms, CSRF is passed as a query param because multer reads the body first
 
+### tel: / External Protocol Links (critical)
+- `window.location.href = 'tel:...'` and `window.open(...)` **must** be called synchronously inside the user click handler — browsers block them if called inside a `.then()` / Promise callback because it's no longer a direct user gesture
+- Correct pattern for call logging: close the modal and navigate to `tel:` first, then fire the fetch in the background (fire-and-forget, `.catch(() => {})`)
+- Same rule applies to any future `mailto:`, `whatsapp:`, `sms:` deep links
+
 ### Bootstrap Modals (critical)
 - Always create the modal instance with `var m = new bootstrap.Modal(el)` and call `m.hide()` to close it
 - **Never** use `bootstrap.Modal.getInstance(el)` — returns null if the modal hasn't been shown yet, causing crashes
