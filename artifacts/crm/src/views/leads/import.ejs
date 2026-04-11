@@ -9,7 +9,7 @@
         <i class="bi bi-cloud-upload"></i> Import Leads
       </div>
       <div class="card-body">
-        <form action="/leads/import?_csrf=<%= csrfToken %>" method="POST" enctype="multipart/form-data" id="importForm">
+        <form action="/leads/import/preview?_csrf=<%= csrfToken %>" method="POST" enctype="multipart/form-data" id="importForm">
 
           <div class="row g-3 mb-3">
             <div class="col-12 col-sm-6">
@@ -71,7 +71,7 @@
           </div>
 
           <button type="submit" class="btn btn-primary w-100" id="importBtn">
-            <i class="bi bi-cloud-upload me-1"></i> Import Leads
+            <i class="bi bi-arrow-right-circle me-1"></i> Next: Map Columns
           </button>
         </form>
       </div>
@@ -111,6 +111,6 @@
 document.getElementById('importForm').addEventListener('submit', function() {
   var btn = document.getElementById('importBtn');
   btn.disabled = true;
-  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Importing...';
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Reading file...';
 });
 </script>

@@ -1,0 +1,188 @@
+<div class="mb-3 d-flex align-items-center gap-2">
+  <a href="/leads/import" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back</a>
+  <span class="text-muted" style="font-size:.9rem;">Step 2 of 2 &mdash; Map Your File Columns</span>
+</div>
+
+<form action="/leads/import/execute?_csrf=<%= csrfToken %>" method="POST" id="mapForm">
+  <input type="hidden" name="project_id"  value="<%= project_id %>">
+  <input type="hidden" name="source"      value="<%= source %>">
+  <input type="hidden" name="status"      value="<%= status || '' %>">
+  <input type="hidden" name="assigned_to" value="<%= assigned_to || '' %>">
+
+  <%
+    function colOpts(csvHeaders, selected) {
+      var out = '<option value="__skip__"' + (selected === '__skip__' ? ' selected' : '') + '>-- Skip --</option>';
+      csvHeaders.forEach(function(h) {
+        out += '<option value="' + h.replace(/"/g,'&quot;') + '"' + (selected === h ? ' selected' : '') + '>' + h + '</option>';
+      });
+      return out;
+    }
+  %>
+
+  <%# ── Header info ─────────────────────────────────────────────────────────── %>
+  <div class="alert alert-info py-2 mb-3" style="font-size:.9rem;">
+    <i class="bi bi-file-earmark-spreadsheet me-1"></i>
+    <strong><%= totalRows %> rows</strong> detected in file &mdash;
+    Project: <strong><%= project.name %></strong>
+  </div>
+
+  <%# ── Standard Fields ────────────────────────────────────────────────────── %>
+  <div class="card mb-3">
+    <div class="card-header fw-semibold" style="font-size:.93rem;">
+      <i class="bi bi-person-lines-fill me-1"></i> Standard Lead Fields
+    </div>
+    <div class="card-body pb-2">
+      <div class="row g-3">
+
+        <div class="col-12 col-sm-6">
+          <label class="form-label" style="font-size:.87rem;">Full Name <span class="text-danger">*</span></label>
+          <select name="map[full_name]" class="form-select form-select-sm" required>
+            <%- colOpts(csvHeaders, autoMap.full_name) %>
+          </select>
+        </div>
+
+        <div class="col-12 col-sm-6">
+          <label class="form-label" style="font-size:.87rem;">Mobile <span class="text-danger">*</span></label>
+          <select name="map[mobile]" class="form-select form-select-sm" required>
+            <%- colOpts(csvHeaders, autoMap.mobile) %>
+          </select>
+        </div>
+
+        <div class="col-12 col-sm-6">
+          <label class="form-label" style="font-size:.87rem;">Alternate Mobile</label>
+          <select name="map[alternate_mobile]" class="form-select form-select-sm">
+            <%- colOpts(csvHeaders, autoMap.alternate_mobile) %>
+          </select>
+        </div>
+
+        <div class="col-12 col-sm-6">
+          <label class="form-label" style="font-size:.87rem;">City</label>
+          <select name="map[city]" class="form-select form-select-sm">
+            <%- colOpts(csvHeaders, autoMap.city) %>
+          </select>
+        </div>
+
+        <div class="col-12 col-sm-6">
+          <label class="form-label" style="font-size:.87rem;">Budget</label>
+          <select name="map[budget]" class="form-select form-select-sm">
+            <%- colOpts(csvHeaders, autoMap.budget) %>
+          </select>
+        </div>
+
+        <div class="col-12 col-sm-6">
+          <label class="form-label" style="font-size:.87rem;">Remark / Notes</label>
+          <select name="map[remark]" class="form-select form-select-sm">
+            <%- colOpts(csvHeaders, autoMap.remark) %>
+          </select>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <%# ── Custom Fields ───────────────────────────────────────────────────────── %>
+  <% if (customFields && customFields.length) { %>
+  <div class="card mb-3">
+    <div class="card-header fw-semibold" style="font-size:.93rem;">
+      <i class="bi bi-sliders me-1"></i> Custom Fields &mdash; <%= project.name %>
+      <span class="badge bg-primary ms-1" style="font-size:.75rem;"><%= customFields.length %></span>
+    </div>
+    <div class="card-body pb-2">
+      <div class="row g-3">
+        <% customFields.forEach(function(cf) { %>
+        <div class="col-12 col-sm-6">
+          <label class="form-label" style="font-size:.87rem;"><%= cf.field_label %>
+            <% if (cf.field_type) { %><span class="text-muted" style="font-size:.78rem;">(<%= cf.field_type %>)</span><% } %>
+          </label>
+          <select name="cf[<%= cf.id %>]" class="form-select form-select-sm cf-source-sel" data-cfid="<%= cf.id %>">
+            <%- colOpts(csvHeaders, cf.autoMatch) %>
+            <option value="__fixed__">✏️ Use fixed value for all rows</option>
+          </select>
+          <% if (cf.optionsList && cf.optionsList.length) { %>
+          <div class="form-text" style="font-size:.78rem; color:#64748b;">
+            Options: <%= cf.optionsList.join(' / ') %>
+          </div>
+          <% } %>
+          <input type="text"
+                 name="cf_fixed[<%= cf.id %>]"
+                 id="cf_fixed_<%= cf.id %>"
+                 class="form-control form-control-sm mt-1 cf-fixed-input"
+                 placeholder="Fixed value for all leads"
+                 style="display:none;">
+        </div>
+        <% }); %>
+      </div>
+    </div>
+  </div>
+  <% } else { %>
+  <div class="alert alert-secondary py-2 mb-3" style="font-size:.88rem;">
+    <i class="bi bi-info-circle me-1"></i>
+    No custom fields set up for <strong><%= project.name %></strong>.
+    You can add custom fields from <a href="/custom-fields">Custom Fields</a>.
+  </div>
+  <% } %>
+
+  <%# ── Data Preview ─────────────────────────────────────────────────────────── %>
+  <div class="card mb-4">
+    <div class="card-header fw-semibold" style="font-size:.93rem;">
+      <i class="bi bi-table me-1"></i> File Preview (first <%= previewRows.length %> rows)
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm table-bordered mb-0" style="font-size:.82rem; white-space:nowrap;">
+        <thead class="table-light">
+          <tr>
+            <% csvHeaders.forEach(function(h) { %><th><%= h %></th><% }); %>
+          </tr>
+        </thead>
+        <tbody>
+          <% previewRows.forEach(function(row) { %>
+          <tr>
+            <% csvHeaders.forEach(function(h) { %>
+            <td style="max-width:160px; overflow:hidden; text-overflow:ellipsis;" title="<%= String(row[h]||'') %>">
+              <%= String(row[h] || '') %>
+            </td>
+            <% }); %>
+          </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <%# ── Submit ──────────────────────────────────────────────────────────────── %>
+  <div class="d-flex gap-2 mb-4">
+    <a href="/leads/import" class="btn btn-outline-secondary">
+      <i class="bi bi-arrow-left me-1"></i> Start Over
+    </a>
+    <button type="submit" class="btn btn-primary flex-grow-1" id="importExecBtn">
+      <i class="bi bi-cloud-upload me-1"></i> Import <%= totalRows %> Leads
+    </button>
+  </div>
+</form>
+
+<script>
+(function() {
+  document.querySelectorAll('.cf-source-sel').forEach(function(sel) {
+    var cfId = sel.dataset.cfid;
+    var fixedInput = document.getElementById('cf_fixed_' + cfId);
+    function toggle() {
+      if (sel.value === '__fixed__') {
+        fixedInput.style.display = '';
+        fixedInput.required = true;
+      } else {
+        fixedInput.style.display = 'none';
+        fixedInput.required = false;
+        fixedInput.value = '';
+      }
+    }
+    sel.addEventListener('change', toggle);
+    toggle();
+  });
+
+  document.getElementById('mapForm').addEventListener('submit', function() {
+    var btn = document.getElementById('importExecBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Importing...';
+  });
+})();
+</script>

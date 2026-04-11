@@ -301,7 +301,30 @@ router.get('/import/sample', requireAuth, (req, res) => {
   res.send(buf);
 });
 
-router.post('/import', requireAuth, (req, res, next) => {
+// ── Helper: read rows from uploaded file ──────────────────────────────────────
+function readFileRows(filePath, ext) {
+  if (ext === '.csv') {
+    const content = fs.readFileSync(filePath, 'utf-8');
+    return parse(content, { columns: true, skip_empty_lines: true, trim: true, relax_column_count: true, bom: true });
+  } else {
+    const workbook = XLSX.readFile(filePath);
+    const sheetName = workbook.SheetNames[0];
+    return XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' });
+  }
+}
+
+// ── Helper: auto-match a CSV header to known aliases ─────────────────────────
+function autoMatch(headers, aliases) {
+  const norm = h => h.toLowerCase().trim().replace(/[\s\-]+/g, '_');
+  for (const alias of aliases) {
+    const idx = headers.findIndex(h => norm(h) === alias);
+    if (idx >= 0) return headers[idx];
+  }
+  return '__skip__';
+}
+
+// ── STEP 1: Upload file → detect columns → show mapping page ─────────────────
+router.post('/import/preview', requireAuth, (req, res, next) => {
   upload.single('file')(req, res, (err) => {
     if (err) {
       req.flash('error', err.message || 'File upload failed.');
@@ -324,79 +347,131 @@ router.post('/import', requireAuth, (req, res, next) => {
   let { project_id, source, status, assigned_to } = req.body;
   if (!project_id || !source) {
     req.flash('error', 'Project and source are required.');
-    if (req.file) fs.unlink(req.file.path, () => {});
+    fs.unlink(req.file.path, () => {});
     return res.redirect('/leads/import');
   }
 
   if (user.role === 'manager') {
     const pids = getUserProjects(user);
-    if (!pids.includes(parseInt(project_id))) {
+    if (!pids.map(Number).includes(parseInt(project_id))) {
       req.flash('error', 'You do not have access to this project.');
-      if (req.file) fs.unlink(req.file.path, () => {});
+      fs.unlink(req.file.path, () => {});
       return res.redirect('/leads/import');
     }
+  }
+
+  try {
+    const ext = path.extname(req.file.originalname).toLowerCase();
+    const rows = readFileRows(req.file.path, ext);
+
+    if (!rows.length) {
+      fs.unlink(req.file.path, () => {});
+      req.flash('error', 'The uploaded file contains no data rows.');
+      return res.redirect('/leads/import');
+    }
+
+    const csvHeaders = Object.keys(rows[0]);
+    const previewRows = rows.slice(0, 4);
+
+    const project = await queryOne('SELECT id, name FROM projects WHERE id = ?', [project_id]);
+    const customFields = await query(
+      "SELECT id, field_label, field_name, field_type, options FROM lead_custom_fields WHERE project_id = ? AND status = 'active' ORDER BY sort_order, id",
+      [project_id]
+    );
+
+    const autoMap = {
+      full_name:        autoMatch(csvHeaders, ['full_name','name','fullname','lead_name','client_name','customer_name']),
+      mobile:           autoMatch(csvHeaders, ['mobile','phone','mobile_number','phone_number','contact','mobile_no']),
+      alternate_mobile: autoMatch(csvHeaders, ['alternate_mobile','alt_mobile','alternate_phone','alt_phone','other_mobile']),
+      city:             autoMatch(csvHeaders, ['city','location','area','place']),
+      budget:           autoMatch(csvHeaders, ['budget','budget_range','investment','price_range']),
+      remark:           autoMatch(csvHeaders, ['remark','remarks','note','notes','comment','comments','description']),
+    };
+
+    for (const cf of customFields) {
+      const norm = s => s.toLowerCase().trim().replace(/[\s\-]+/g, '_');
+      const match = csvHeaders.find(h => norm(h) === norm(cf.field_name) || norm(h) === norm(cf.field_label));
+      cf.autoMatch = match || '__skip__';
+      cf.optionsList = cf.options ? cf.options.split(',').map(o => o.trim()).filter(Boolean) : [];
+    }
+
+    req.session.importFile = {
+      path: req.file.path,
+      ext,
+      originalname: req.file.originalname,
+    };
+
+    res.render('leads/import-map', {
+      title: 'Import Leads — Map Columns',
+      project,
+      project_id,
+      source,
+      status,
+      assigned_to,
+      csvHeaders,
+      previewRows,
+      totalRows: rows.length,
+      customFields,
+      autoMap,
+    });
+  } catch (err) {
+    console.error('Import preview error:', err);
+    fs.unlink(req.file.path, () => {});
+    req.flash('error', 'Failed to read the file. Please check the format and try again.');
+    res.redirect('/leads/import');
+  }
+});
+
+// ── STEP 2: Execute import using the mapping ──────────────────────────────────
+router.post('/import/execute', requireAuth, async (req, res) => {
+  const user = req.session.user;
+  if (user.role === 'staff') {
+    req.flash('error', 'You do not have permission to import leads.');
+    return res.redirect('/leads');
+  }
+
+  const fileInfo = req.session.importFile;
+  if (!fileInfo || !fileInfo.path) {
+    req.flash('error', 'Import session expired. Please start over.');
+    return res.redirect('/leads/import');
+  }
+
+  delete req.session.importFile;
+
+  const { project_id, source, status, assigned_to } = req.body;
+  const map = req.body.map || {};
+  const cfMap = req.body.cf || {};
+  const cfFixed = req.body.cf_fixed || {};
+
+  if (!project_id || !source) {
+    fs.unlink(fileInfo.path, () => {});
+    req.flash('error', 'Project and source are required.');
+    return res.redirect('/leads/import');
+  }
+
+  if (!map.full_name || map.full_name === '__skip__' || !map.mobile || map.mobile === '__skip__') {
+    fs.unlink(fileInfo.path, () => {});
+    req.flash('error', 'You must map the "Full Name" and "Mobile" columns.');
+    return res.redirect('/leads/import');
   }
 
   let actualAssignedTo = null;
   if (assigned_to) {
     if (assigned_to.startsWith('manager_')) {
-      const managerId = parseInt(assigned_to.replace('manager_', ''));
-      if (user.role !== 'admin') {
-        req.flash('error', 'Only admin can assign leads to managers.');
-        if (req.file) fs.unlink(req.file.path, () => {});
-        return res.redirect('/leads/import');
-      }
-      actualAssignedTo = managerId;
+      actualAssignedTo = parseInt(assigned_to.replace('manager_', ''));
     } else {
-      actualAssignedTo = parseInt(assigned_to);
-      if (user.role === 'manager' && !(await validateAssignment(user.id, actualAssignedTo))) {
-        req.flash('error', 'Cannot assign leads to staff outside your team.');
-        if (req.file) fs.unlink(req.file.path, () => {});
-        return res.redirect('/leads/import');
-      }
+      actualAssignedTo = parseInt(assigned_to) || null;
     }
   }
 
   try {
-    let rows = [];
-    const ext = path.extname(req.file.originalname).toLowerCase();
+    const rows = readFileRows(fileInfo.path, fileInfo.ext);
+    fs.unlink(fileInfo.path, () => {});
 
-    if (ext === '.csv') {
-      const content = fs.readFileSync(req.file.path, 'utf-8');
-      rows = parse(content, {
-        columns: true,
-        skip_empty_lines: true,
-        trim: true,
-        relax_column_count: true,
-        bom: true
-      });
-    } else {
-      const workbook = XLSX.readFile(req.file.path);
-      const sheetName = workbook.SheetNames[0];
-      rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' });
-    }
-
-    fs.unlink(req.file.path, () => {});
-
-    if (!rows.length) {
-      req.flash('error', 'The uploaded file contains no data rows.');
-      return res.redirect('/leads/import');
-    }
-
-    const headers = Object.keys(rows[0]).map(h => h.toLowerCase().trim().replace(/\s+/g, '_'));
-    const nameIdx = headers.findIndex(h => h === 'full_name' || h === 'name' || h === 'fullname' || h === 'lead_name' || h === 'client_name');
-    const mobileIdx = headers.findIndex(h => h === 'mobile' || h === 'phone' || h === 'mobile_number' || h === 'phone_number' || h === 'contact');
-    const originalHeaders = Object.keys(rows[0]);
-
-    if (nameIdx === -1 || mobileIdx === -1) {
-      req.flash('error', 'File must have "full_name" (or "name") and "mobile" (or "phone") columns.');
-      return res.redirect('/leads/import');
-    }
-
-    const altMobileIdx = headers.findIndex(h => h === 'alternate_mobile' || h === 'alt_mobile' || h === 'alternate_phone');
-    const cityIdx = headers.findIndex(h => h === 'city' || h === 'location');
-    const budgetIdx = headers.findIndex(h => h === 'budget' || h === 'budget_range');
-    const remarkIdx = headers.findIndex(h => h === 'remark' || h === 'remarks' || h === 'note' || h === 'notes' || h === 'comment');
+    const customFields = await query(
+      "SELECT id, field_name FROM lead_custom_fields WHERE project_id = ? AND status = 'active'",
+      [project_id]
+    );
 
     let imported = 0;
     let skipped = 0;
@@ -404,21 +479,20 @@ router.post('/import', requireAuth, (req, res, next) => {
 
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
-      const vals = originalHeaders.map(h => String(row[h] || '').trim());
+      const get = col => (col && col !== '__skip__' && row[col] !== undefined) ? String(row[col] || '').trim() : null;
 
-      const fullName = vals[nameIdx];
-      let mobile = vals[mobileIdx].replace(/[^0-9+]/g, '');
-      const altMobile = altMobileIdx >= 0 ? vals[altMobileIdx].replace(/[^0-9+]/g, '') : null;
-      const city = cityIdx >= 0 ? vals[cityIdx] : null;
-      const budget = budgetIdx >= 0 ? vals[budgetIdx] : null;
-      const remark = remarkIdx >= 0 ? vals[remarkIdx] : null;
+      const fullName = get(map.full_name);
+      let mobile = (get(map.mobile) || '').replace(/[^0-9+]/g, '');
+      const altMobile = (get(map.alternate_mobile) || '').replace(/[^0-9+]/g, '') || null;
+      const city = get(map.city);
+      const budget = get(map.budget);
+      const remark = get(map.remark);
 
       if (!fullName || !mobile) {
         skipped++;
         if (skipped <= 5) errors.push(`Row ${i + 2}: Missing name or mobile`);
         continue;
       }
-
       if (mobile.length < 7) {
         skipped++;
         if (skipped <= 5) errors.push(`Row ${i + 2}: Invalid mobile "${mobile}"`);
@@ -428,12 +502,32 @@ router.post('/import', requireAuth, (req, res, next) => {
       try {
         const [result] = await execute(
           'INSERT INTO leads (full_name, mobile, alternate_mobile, project_id, source, assigned_to, status, last_remark, city, budget) VALUES (?,?,?,?,?,?,?,?,?,?)',
-          [fullName, mobile, altMobile || null, project_id, source, actualAssignedTo, status || 'New Lead', remark || null, city || null, budget || null]
+          [fullName, mobile, altMobile, project_id, source, actualAssignedTo, status || 'New Lead', remark, city, budget]
         );
-        if (result.insertId) {
-          await logActivity(result.insertId, user.id, 'Lead Imported', `Imported from file by ${user.name}`);
-          imported++;
+        const leadId = result.insertId;
+        if (!leadId) { skipped++; continue; }
+
+        for (const cf of customFields) {
+          const cfId = String(cf.id);
+          const colChoice = cfMap[cfId];
+          let cfValue = null;
+
+          if (colChoice === '__fixed__') {
+            cfValue = cfFixed[cfId] ? cfFixed[cfId].trim() : null;
+          } else if (colChoice && colChoice !== '__skip__') {
+            cfValue = get(colChoice);
+          }
+
+          if (cfValue) {
+            await execute(
+              'INSERT INTO lead_custom_field_values (lead_id, field_id, value) VALUES (?,?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)',
+              [leadId, cf.id, cfValue]
+            );
+          }
         }
+
+        await logActivity(leadId, user.id, 'Lead Imported', `Imported from file by ${user.name}`);
+        imported++;
       } catch (dbErr) {
         skipped++;
         if (skipped <= 5) errors.push(`Row ${i + 2}: ${dbErr.message.substring(0, 60)}`);
@@ -442,13 +536,13 @@ router.post('/import', requireAuth, (req, res, next) => {
 
     let msg = `Successfully imported ${imported} lead${imported !== 1 ? 's' : ''}.`;
     if (skipped > 0) msg += ` ${skipped} row${skipped !== 1 ? 's' : ''} skipped.`;
-    if (errors.length) msg += ' Issues: ' + errors.join('; ');
+    if (errors.length) msg += ' Issues: ' + errors.slice(0, 3).join('; ');
     req.flash('success', msg);
     res.redirect('/leads');
   } catch (err) {
-    console.error('Import error:', err);
-    if (req.file) fs.unlink(req.file.path, () => {});
-    req.flash('error', 'Failed to process the file. Please check the format and try again.');
+    console.error('Import execute error:', err);
+    fs.unlink(fileInfo.path, () => {});
+    req.flash('error', 'Failed to process the import. Please try again.');
     res.redirect('/leads/import');
   }
 });
