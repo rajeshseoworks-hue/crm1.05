@@ -232,6 +232,18 @@ router.get('/', requireAuth, async (req, res) => {
     const sources = await getActiveSources();
     const statuses = await getActiveStatuses();
 
+    const filters = { per_page: perPage || '25' };
+    if (status)        filters.status        = status;
+    if (project_id)    filters.project_id    = project_id;
+    if (assigned_to)   filters.assigned_to   = assigned_to;
+    if (manager_id)    filters.manager_id    = manager_id;
+    if (source)        filters.source        = source;
+    if (date_from)     filters.date_from     = date_from;
+    if (date_to)       filters.date_to       = date_to;
+    if (followup_type) filters.followup_type = followup_type;
+    if (search)        filters.search        = search;
+    if (interest_level) filters.interest_level = interest_level;
+
     res.render('leads/index', {
       title: 'Leads',
       leads,
@@ -240,7 +252,7 @@ router.get('/', requireAuth, async (req, res) => {
       managers,
       sources,
       statuses,
-      filters: { status, project_id, assigned_to, manager_id, source, date_from, date_to, followup_type, search, per_page: perPage || '25', interest_level },
+      filters,
       pagination: { page: pageNum, totalPages: showAll ? 1 : totalPages, total, limit, showAll }
     });
   } catch (err) {
