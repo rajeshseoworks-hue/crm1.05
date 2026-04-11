@@ -710,7 +710,7 @@ document.getElementById('bulkForm').addEventListener('submit', function(e) {
   callConfirmBtn.addEventListener('click', function() {
     if (!_callCalled) {
       var mobile = _callMobile;
-      window.location.href = 'tel:' + mobile;
+      var a = document.createElement('a'); a.href = 'tel:' + mobile; a.style.display = 'none'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
       _callCalled = true;
       callOutcomeSel.value = 'Connected';
       callConfirmBtn.innerHTML = '<i class="bi bi-check-circle me-1"></i>Save Log';

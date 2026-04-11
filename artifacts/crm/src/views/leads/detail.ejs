@@ -396,7 +396,7 @@ const isStaff = user.role === 'staff';
   detailConfirmBtn.addEventListener('click', function() {
     if (!_detailCalled) {
       var mobile = _mobile;
-      window.location.href = 'tel:' + mobile;
+      var a = document.createElement('a'); a.href = 'tel:' + mobile; a.style.display = 'none'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
       _detailCalled = true;
       detailOutcomeSel.value = 'Connected';
       detailConfirmBtn.innerHTML = '<i class="bi bi-check-circle me-1"></i>Save Log';

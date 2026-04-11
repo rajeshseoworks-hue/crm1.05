@@ -263,8 +263,13 @@ One lead can be shared with multiple staff at the same time without creating dup
 
 ### tel: / External Protocol Links (critical)
 - `window.location.href = 'tel:...'` and `window.open(...)` **must** be called synchronously inside the user click handler — browsers block them if called inside a `.then()` / Promise callback because it's no longer a direct user gesture
-- Correct pattern for call logging: close the modal and navigate to `tel:` first, then fire the fetch in the background (fire-and-forget, `.catch(() => {})`)
-- Same rule applies to any future `mailto:`, `whatsapp:`, `sms:` deep links
+- **Never** use `window.location.href = 'tel:...'` — on mobile this navigates away and reloads the page when the user returns, destroying any open modals
+- Correct pattern: create a hidden `<a>` element, click it, then remove it — the phone app opens as an overlay, the page stays intact:
+  ```javascript
+  var a = document.createElement('a'); a.href = 'tel:' + mobile; a.style.display = 'none'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  ```
+- For call logging the two-step flow is: (1) click "Log & Call" → fires hidden-anchor dial, modal stays open, button becomes "Save Log"; (2) user picks outcome after the call, taps "Save Log" → fires fetch to log, closes modal
+- Same hidden-anchor rule applies to any future `mailto:`, `whatsapp:`, `sms:` deep links
 
 ### Bootstrap Modals (critical)
 - Always create the modal instance with `var m = new bootstrap.Modal(el)` and call `m.hide()` to close it
