@@ -86,6 +86,10 @@ CREATE TABLE IF NOT EXISTS leads (
   last_remark TEXT,
   city VARCHAR(100),
   budget VARCHAR(100),
+  interest_level VARCHAR(10) NULL,
+  last_call_time TIMESTAMP NULL,
+  last_whatsapp_time TIMESTAMP NULL,
+  last_update_time TIMESTAMP NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_project (project_id),
@@ -141,13 +145,27 @@ CREATE TABLE IF NOT EXISTS lead_activity_logs (
   CONSTRAINT fk_log_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Lead Call Logs
+CREATE TABLE IF NOT EXISTS lead_call_logs (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  lead_id INT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NOT NULL,
+  outcome VARCHAR(50) NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_lcl_lead (lead_id),
+  INDEX idx_lcl_user (user_id),
+  INDEX idx_lcl_created (created_at),
+  CONSTRAINT fk_lcl_lead FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE,
+  CONSTRAINT fk_lcl_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Lead Visits
 CREATE TABLE IF NOT EXISTS lead_visits (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   lead_id INT UNSIGNED NOT NULL UNIQUE,
   visit_date DATE NULL,
   visit_time TIME NULL,
-  visit_status ENUM('Planned','Done','Cancelled') NOT NULL DEFAULT 'Planned',
+  visit_status ENUM('Planned','Confirmed','Done','Missed','Cancelled') NOT NULL DEFAULT 'Planned',
   visit_owner VARCHAR(100),
   visited_by VARCHAR(100),
   visit_feedback TEXT,

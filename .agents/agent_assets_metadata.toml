@@ -12,3 +12,9 @@ id = "PToXSrRyHl2aorWZtI_cY"
 uri = "file://leadslms_production.zip"
 type = "unspecified"
 title = "LeadsLMS — Fixed Production Package (v2)"
+
+[[outputs]]
+id = "J2uEvaCSOheXoLWMM-ybY"
+uri = "file://leadslms-hostinger.zip"
+type = "unspecified"
+title = "LeadsLMS - Hostinger Deployment Package"
