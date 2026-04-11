@@ -55,19 +55,28 @@ workspace/
 | `src/routes/waTemplates.js` | `/wa-templates` | WhatsApp message templates |
 | `src/routes/webhooks.js` | `/api/webhook/:source` | External lead intake |
 | `src/routes/integrations.js` | `/integrations` | Webhook/integration management |
+| `src/routes/leaderboard.js` | `/leaderboard` | Team activity leaderboard with date-range filtering |
 
-**Database Schema (11 tables):**
+**Database Schema (13 tables):**
 - `users` — accounts with roles (admin, manager, staff)
 - `projects` — real estate projects
-- `leads` — core lead records
+- `leads` — core lead records (see extended columns below)
 - `lead_sources` — where leads came from
 - `lead_statuses` — configurable pipeline statuses with colors
 - `lead_custom_fields` — per-project dynamic field definitions
 - `lead_custom_field_values` — field values per lead
-- `lead_activity_logs` — full audit trail
-- `lead_visits` — site visit scheduling/tracking
+- `lead_activity_logs` — full audit trail (also drives leaderboard)
+- `lead_visits` — site visit scheduling/tracking (stages: Planned / Confirmed / Done / Missed / Cancelled)
 - `user_projects` — junction: user ↔ project assignments
 - `whatsapp_templates` — per-user WhatsApp message templates
+- `lead_staff_tracks` — per-staff independent follow-up track for shared leads
+- `lead_call_logs` — one row per call logged (user_id, lead_id, outcome, created_at); drives call count on leaderboard
+
+**Extended `leads` columns (added via runtime migration on startup):**
+- `interest_level` ENUM('HOT','WARM','COLD') DEFAULT NULL — shown as coloured badge; settable inline from list/detail/dashboard
+- `last_call_time` DATETIME — auto-set when a call is logged
+- `last_whatsapp_time` DATETIME — auto-set when WA is logged
+- `last_update_time` DATETIME — auto-set on any remark, followup, quick-status, or interest change
 
 **SQL Migration Files:**
 - `artifacts/crm/schema.sql` — MySQL version (production on Hostinger)
@@ -155,6 +164,41 @@ One lead can be shared with multiple staff at the same time without creating dup
 - `POST /leads/:id/track/status` — staff updates their own track's status
 - `POST /leads/:id/tracks/:staffId/remove` — admin/manager removes a staff track
 
+### Interest Level Tracking
+- Each lead has an `interest_level` column: `HOT`, `WARM`, `COLD`, or NULL
+- Displayed as a coloured badge everywhere (HOT = red, WARM = orange, COLD = blue)
+- Settable inline via buttons on the lead list, lead detail page, and dashboard follow-up cards
+- Filter by interest level on the leads list page
+- Route: `POST /leads/:id/interest` — updates column and writes to activity log
+
+### Call & WhatsApp Logging
+- Replaces raw `<a href="tel:...">` and `window.open(waUrl(...))` links everywhere with logged equivalents
+- **Call logging:** A modal pops up, user selects outcome (Connected / Not Reachable / Call Back Later / Interested / Not Interested / Switched Off / Busy), then dials. Modal has static backdrop — won't close accidentally. Confirm button is disabled until an outcome is chosen.
+- **WA logging:** Fires a silent background POST then opens WhatsApp. No blocking modal.
+- Routes: `POST /leads/:id/log-call` (writes to `lead_call_logs` + sets `last_call_time`), `POST /leads/:id/log-whatsapp` (sets `last_whatsapp_time`)
+- Logging is active in: leads list page, lead detail page, dashboard project cards (desktop + mobile), dashboard "All Due Follow-ups" table (desktop + mobile)
+- JS functions: `dashShowCallModal(leadId, mobile)` and `dashLogWa(leadId, mobile, vars)` — defined in `dashboard/index.ejs` inside an IIFE
+
+### Expanded Visit Stages
+- `lead_visits.stage` now supports: `Planned`, `Confirmed`, `Done`, `Missed`, `Cancelled`
+- Selectable from the visit detail panel
+
+### Last Contact Timestamps
+- `last_call_time`, `last_whatsapp_time`, `last_update_time` columns on `leads`
+- `last_update_time` is set on: remark added, follow-up changed, quick-status change, interest change
+
+### Leaderboard
+- Route: `GET /leaderboard` — accessible to admin, manager, staff
+- Counts auto-logged activity (no manual entry): calls, remarks, follow-ups set, visits planned, visits done
+- Scoring: all 5 metrics summed to one score; sorted by score then calls
+- Date range filtering via URL params:
+  - `?preset=today` — just today (default)
+  - `?preset=week` — Monday to today
+  - `?preset=month` — 1st of month to today
+  - `?preset=custom&date_from=YYYY-MM-DD&date_to=YYYY-MM-DD` — custom range
+- View: `src/views/leaderboard.ejs` — 4 preset buttons, expandable custom date picker, ranked table with medal icons for top 3, score badge
+- Nav link added for all roles
+
 ### Reporting
 - Dashboard: Per-project cards with status breakdowns + due follow-ups (optimized with grouped aggregation — no N+1 queries)
 - My Performance report
@@ -205,7 +249,29 @@ One lead can be shared with multiple staff at the same time without creating dup
 ---
 
 ## Known Architecture Notes
-- The CRM app uses a **custom DB adapter** (`src/db/connection.js`) that makes the same query code work against both MySQL (production) and PostgreSQL (development). This is critical — do not bypass it with direct pg/mysql calls.
+
+### DB Adapter (critical)
+- `src/db/connection.js` — custom dual-mode adapter that auto-detects MySQL (production) or PostgreSQL (dev) and translates queries via `adaptSql()`
+- Translations handled: `?` placeholders → `$1, $2…`, `DATE_SUB()`, `DATE()`, `INSERT IGNORE`, `ON DUPLICATE KEY UPDATE` (single and multi-column)
+- **Never** use `pg` or `mysql2` directly — always go through `query()` from `src/db/connection.js`
+- Boolean columns (`followup_notified`, etc.) must always be `true`/`false`, never `0`/`1`
+
+### CSRF (critical)
+- Every EJS view that uses fetch/XHR must read the token from the meta tag — **never** rely on a variable from another script block's scope (IIFE scoping bug)
+- Correct pattern: `var csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';`
+- For multipart file upload forms, CSRF is passed as a query param because multer reads the body first
+
+### Bootstrap Modals (critical)
+- Always create the modal instance with `var m = new bootstrap.Modal(el)` and call `m.hide()` to close it
+- **Never** use `bootstrap.Modal.getInstance(el)` — returns null if the modal hasn't been shown yet, causing crashes
+- Call modal pattern (used everywhere): `data-bs-backdrop="static"`, no X close button, confirm button starts disabled, enabled only after required field is filled
+
+### Auto-Migration on Startup
+- `src/index.js` runs `ALTER TABLE … ADD COLUMN IF NOT EXISTS` statements on every start to add new columns without breaking existing data
+- New columns added: `leads.interest_level`, `leads.last_call_time`, `leads.last_whatsapp_time`, `leads.last_update_time`; new table `lead_call_logs`
+- `waUrl(mobile, vars)` is a global JS function defined in `src/views/layouts/main.ejs` — safe to call from any view
+
+### General
 - The `api-server` uses **Drizzle ORM** against the shared `lib/db` schema for type-safe queries.
 - The OpenAPI spec in `lib/api-spec/openapi.yaml` is the **single source of truth** for the REST API. Always update the spec first, then run codegen to regenerate client code.
 - Auto-initialization seeds demo data on first run — this only fires when the database is empty.
