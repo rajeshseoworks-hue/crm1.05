@@ -477,7 +477,9 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
           <option value="Switched Off">Switched Off</option>
           <option value="Busy">Busy</option>
         </select>
-        <small class="text-muted d-block mt-2"><i class="bi bi-info-circle me-1"></i>Select an outcome, then click "Log &amp; Call" to dial.</small>
+        <div id="dashCallStatus" class="mt-2" style="min-height:1.6rem; font-size:.85rem;">
+          <span class="text-muted"><i class="bi bi-info-circle me-1"></i>Click "Log &amp; Call" to dial — the modal stays open so you can pick the outcome after the call.</span>
+        </div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline-secondary" id="dashCallCancel">Cancel</button>
@@ -490,9 +492,10 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
 <script>
 (function() {
   var csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
-  var _dashLeadId = null, _dashMobile = null, _dashModal = null;
+  var _dashLeadId = null, _dashMobile = null, _dashModal = null, _dashCalled = false;
   var outcomeSel = document.getElementById('dashCallOutcome');
   var confirmBtn = document.getElementById('dashCallConfirm');
+  var statusDiv  = document.getElementById('dashCallStatus');
 
   document.getElementById('dashCallCancel').addEventListener('click', function() {
     _dashModal.hide();
@@ -501,23 +504,32 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
   window.dashShowCallModal = function(leadId, mobile) {
     _dashLeadId = leadId;
     _dashMobile = mobile;
-    outcomeSel.value = 'Connected';
-    confirmBtn.disabled = false;
+    _dashCalled = false;
+    outcomeSel.value = '';
+    confirmBtn.innerHTML = '<i class="bi bi-telephone me-1"></i>Log &amp; Call';
+    statusDiv.innerHTML = '<span class="text-muted"><i class="bi bi-info-circle me-1"></i>Click "Log &amp; Call" to dial — the modal stays open so you can pick the outcome after the call.</span>';
     if (!_dashModal) _dashModal = new bootstrap.Modal(document.getElementById('dashCallModal'));
     _dashModal.show();
   };
 
   confirmBtn.addEventListener('click', function() {
-    var outcome = outcomeSel.value;
-    var mobile = _dashMobile;
-    var leadId = _dashLeadId;
-    _dashModal.hide();
-    window.location.href = 'tel:' + mobile;
-    fetch('/leads/' + leadId + '/log-call', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-      body: JSON.stringify({ outcome: outcome })
-    }).catch(function(){});
+    if (!_dashCalled) {
+      var mobile = _dashMobile;
+      window.location.href = 'tel:' + mobile;
+      _dashCalled = true;
+      outcomeSel.value = 'Connected';
+      confirmBtn.innerHTML = '<i class="bi bi-check-circle me-1"></i>Save Log';
+      statusDiv.innerHTML = '<span class="text-success fw-semibold"><i class="bi bi-telephone-fill me-1"></i>Call dialed — select outcome below, then tap Save Log.</span>';
+    } else {
+      var outcome = outcomeSel.value || 'Connected';
+      var leadId = _dashLeadId;
+      _dashModal.hide();
+      fetch('/leads/' + leadId + '/log-call', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+        body: JSON.stringify({ outcome: outcome })
+      }).catch(function(){});
+    }
   });
 
   window.dashLogWa = function(leadId, mobile, vars) {

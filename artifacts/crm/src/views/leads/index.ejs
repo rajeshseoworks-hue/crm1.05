@@ -397,7 +397,9 @@ const currentPerPage = filters.per_page || '25';
           <option value="Switched Off">Switched Off</option>
           <option value="Busy">Busy</option>
         </select>
-        <small class="text-muted d-block mt-2"><i class="bi bi-info-circle me-1"></i>Select an outcome, then click "Log &amp; Call" to dial.</small>
+        <div id="callModalStatus" class="mt-2" style="min-height:1.6rem; font-size:.85rem;">
+          <span class="text-muted"><i class="bi bi-info-circle me-1"></i>Click "Log &amp; Call" to dial — the modal stays open so you can pick the outcome after the call.</span>
+        </div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline-secondary" id="callModalCancel">Cancel</button>
@@ -687,7 +689,8 @@ document.getElementById('bulkForm').addEventListener('submit', function(e) {
 
   var callOutcomeSel = document.getElementById('callOutcome');
   var callConfirmBtn = document.getElementById('callModalConfirm');
-
+  var callStatusDiv  = document.getElementById('callModalStatus');
+  var _callCalled = false;
 
   document.getElementById('callModalCancel').addEventListener('click', function() {
     _callModal.hide();
@@ -696,23 +699,32 @@ document.getElementById('bulkForm').addEventListener('submit', function(e) {
   window.showCallModal = function(leadId, mobile) {
     _callLeadId = leadId;
     _callMobile = mobile;
-    callOutcomeSel.value = 'Connected';
-    callConfirmBtn.disabled = false;
+    _callCalled = false;
+    callOutcomeSel.value = '';
+    callConfirmBtn.innerHTML = '<i class="bi bi-telephone me-1"></i>Log &amp; Call';
+    callStatusDiv.innerHTML = '<span class="text-muted"><i class="bi bi-info-circle me-1"></i>Click "Log &amp; Call" to dial — the modal stays open so you can pick the outcome after the call.</span>';
     if (!_callModal) _callModal = new bootstrap.Modal(document.getElementById('callModal'));
     _callModal.show();
   };
 
   callConfirmBtn.addEventListener('click', function() {
-    var outcome = callOutcomeSel.value;
-    var mobile = _callMobile;
-    var leadId = _callLeadId;
-    _callModal.hide();
-    window.location.href = 'tel:' + mobile;
-    fetch('/leads/' + leadId + '/log-call', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-      body: JSON.stringify({ outcome: outcome })
-    }).catch(function(){});
+    if (!_callCalled) {
+      var mobile = _callMobile;
+      window.location.href = 'tel:' + mobile;
+      _callCalled = true;
+      callOutcomeSel.value = 'Connected';
+      callConfirmBtn.innerHTML = '<i class="bi bi-check-circle me-1"></i>Save Log';
+      callStatusDiv.innerHTML = '<span class="text-success fw-semibold"><i class="bi bi-telephone-fill me-1"></i>Call dialed — select outcome below, then tap Save Log.</span>';
+    } else {
+      var outcome = callOutcomeSel.value || 'Connected';
+      var leadId = _callLeadId;
+      _callModal.hide();
+      fetch('/leads/' + leadId + '/log-call', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+        body: JSON.stringify({ outcome: outcome })
+      }).catch(function(){});
+    }
   });
 
   /* ── WhatsApp log ──────────────────────────────────────── */
