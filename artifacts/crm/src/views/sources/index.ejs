@@ -21,6 +21,10 @@
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <button class="btn btn-sm <%= s.status==='active'?'btn-outline-warning':'btn-outline-success' %>" style="font-size:.75rem;"><%= s.status==='active'?'Deactivate':'Activate' %></button>
               </form>
+              <form action="/sources/<%= s.id %>/delete" method="POST" class="d-inline" onsubmit="return confirm('Delete source &quot;<%= s.name %>&quot;? This cannot be undone. If any lead uses this source, deletion will be blocked.')">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="btn btn-sm btn-outline-danger" style="font-size:.75rem;">Delete</button>
+              </form>
             </td>
           </tr>
         <% }); %>

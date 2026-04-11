@@ -62,4 +62,17 @@ router.post('/:id/toggle', requireAdmin, async (req, res) => {
   res.redirect('/statuses');
 });
 
+router.post('/:id/delete', requireAdmin, async (req, res) => {
+  const s = await queryOne('SELECT id, name FROM lead_statuses WHERE id = ?', [req.params.id]);
+  if (!s) { req.flash('error', 'Status not found.'); return res.redirect('/statuses'); }
+  const inUse = await queryOne('SELECT id FROM leads WHERE status = ? LIMIT 1', [s.name]);
+  if (inUse) {
+    req.flash('error', `Cannot delete "${s.name}" — it is currently assigned to one or more leads. Deactivate it instead.`);
+    return res.redirect('/statuses');
+  }
+  await execute('DELETE FROM lead_statuses WHERE id = ?', [s.id]);
+  req.flash('success', `Status "${s.name}" deleted.`);
+  res.redirect('/statuses');
+});
+
 module.exports = router;

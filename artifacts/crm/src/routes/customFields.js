@@ -58,4 +58,13 @@ router.post('/:id/toggle', requireAdmin, async (req, res) => {
   res.redirect('/custom-fields');
 });
 
+router.post('/:id/delete', requireAdmin, async (req, res) => {
+  const field = await queryOne('SELECT id, field_label FROM lead_custom_fields WHERE id = ?', [req.params.id]);
+  if (!field) { req.flash('error', 'Field not found.'); return res.redirect('/custom-fields'); }
+  await execute('DELETE FROM lead_custom_field_values WHERE field_id = ?', [field.id]);
+  await execute('DELETE FROM lead_custom_fields WHERE id = ?', [field.id]);
+  req.flash('success', `Custom field "${field.field_label}" deleted along with all its data.`);
+  res.redirect('/custom-fields');
+});
+
 module.exports = router;

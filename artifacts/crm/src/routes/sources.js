@@ -60,4 +60,17 @@ router.post('/:id/toggle', requireAdmin, async (req, res) => {
   res.redirect('/sources');
 });
 
+router.post('/:id/delete', requireAdmin, async (req, res) => {
+  const s = await queryOne('SELECT id, name FROM lead_sources WHERE id = ?', [req.params.id]);
+  if (!s) { req.flash('error', 'Source not found.'); return res.redirect('/sources'); }
+  const inUse = await queryOne('SELECT id FROM leads WHERE source = ? LIMIT 1', [s.name]);
+  if (inUse) {
+    req.flash('error', `Cannot delete "${s.name}" — it is used by one or more leads. Deactivate it instead.`);
+    return res.redirect('/sources');
+  }
+  await execute('DELETE FROM lead_sources WHERE id = ?', [s.id]);
+  req.flash('success', `Source "${s.name}" deleted.`);
+  res.redirect('/sources');
+});
+
 module.exports = router;
