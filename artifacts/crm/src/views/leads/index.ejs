@@ -379,15 +379,14 @@ const currentPerPage = filters.per_page || '25';
   </div>
 </div>
 
-<div class="modal fade" id="callModal" tabindex="-1">
+<div class="modal fade" id="callModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title"><i class="bi bi-telephone-fill text-success me-2"></i>Log Call</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
-        <label class="form-label">Call Outcome <span class="text-muted" style="font-size:.82rem;">(optional)</span></label>
+        <label class="form-label fw-semibold">Call Outcome <span class="text-danger">*</span></label>
         <select id="callOutcome" class="form-select">
           <option value="">— Select outcome —</option>
           <option value="Connected">Connected</option>
@@ -398,11 +397,11 @@ const currentPerPage = filters.per_page || '25';
           <option value="Switched Off">Switched Off</option>
           <option value="Busy">Busy</option>
         </select>
-        <small class="text-muted d-block mt-2"><i class="bi bi-info-circle me-1"></i>Click "Log &amp; Call" to dial and record this call in the activity log.</small>
+        <small class="text-muted d-block mt-2"><i class="bi bi-info-circle me-1"></i>Select an outcome, then click "Log &amp; Call" to dial.</small>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-        <button type="button" id="callModalConfirm" class="btn btn-success"><i class="bi bi-telephone me-1"></i>Log &amp; Call</button>
+        <button type="button" class="btn btn-outline-secondary" id="callModalCancel">Cancel</button>
+        <button type="button" id="callModalConfirm" class="btn btn-success" disabled><i class="bi bi-telephone me-1"></i>Log &amp; Call</button>
       </div>
     </div>
   </div>
@@ -686,16 +685,28 @@ document.getElementById('bulkForm').addEventListener('submit', function(e) {
   /* ── Call modal ────────────────────────────────────────── */
   var _callLeadId = null, _callMobile = null, _callModal = null;
 
+  var callOutcomeSel = document.getElementById('callOutcome');
+  var callConfirmBtn = document.getElementById('callModalConfirm');
+
+  callOutcomeSel.addEventListener('change', function() {
+    callConfirmBtn.disabled = !this.value;
+  });
+
+  document.getElementById('callModalCancel').addEventListener('click', function() {
+    _callModal.hide();
+  });
+
   window.showCallModal = function(leadId, mobile) {
     _callLeadId = leadId;
     _callMobile = mobile;
-    document.getElementById('callOutcome').value = '';
+    callOutcomeSel.value = '';
+    callConfirmBtn.disabled = true;
     if (!_callModal) _callModal = new bootstrap.Modal(document.getElementById('callModal'));
     _callModal.show();
   };
 
-  document.getElementById('callModalConfirm').addEventListener('click', function() {
-    var outcome = document.getElementById('callOutcome').value;
+  callConfirmBtn.addEventListener('click', function() {
+    var outcome = callOutcomeSel.value;
     var btn = this;
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Logging…';
@@ -705,14 +716,12 @@ document.getElementById('bulkForm').addEventListener('submit', function(e) {
       body: JSON.stringify({ outcome: outcome })
     })
     .then(function(r) { return r.json(); })
-    .then(function(data) {
-      btn.disabled = false;
+    .then(function() {
       btn.innerHTML = '<i class="bi bi-telephone me-1"></i>Log &amp; Call';
       _callModal.hide();
       window.location.href = 'tel:' + _callMobile;
     })
     .catch(function() {
-      btn.disabled = false;
       btn.innerHTML = '<i class="bi bi-telephone me-1"></i>Log &amp; Call';
       _callModal.hide();
       window.location.href = 'tel:' + _callMobile;

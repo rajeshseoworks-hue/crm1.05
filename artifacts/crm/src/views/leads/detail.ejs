@@ -338,15 +338,14 @@ const isStaff = user.role === 'staff';
   </div>
 </div>
 
-<div class="modal fade" id="detailCallModal" tabindex="-1">
+<div class="modal fade" id="detailCallModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title"><i class="bi bi-telephone-fill text-success me-2"></i>Log Call</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
-        <label class="form-label">Call Outcome <span class="text-muted" style="font-size:.82rem;">(optional)</span></label>
+        <label class="form-label fw-semibold">Call Outcome <span class="text-danger">*</span></label>
         <select id="detailCallOutcome" class="form-select">
           <option value="">— Select outcome —</option>
           <option value="Connected">Connected</option>
@@ -357,11 +356,11 @@ const isStaff = user.role === 'staff';
           <option value="Switched Off">Switched Off</option>
           <option value="Busy">Busy</option>
         </select>
-        <small class="text-muted d-block mt-2"><i class="bi bi-info-circle me-1"></i>Click "Log &amp; Call" to dial and record in the activity timeline.</small>
+        <small class="text-muted d-block mt-2"><i class="bi bi-info-circle me-1"></i>Select an outcome, then click "Log &amp; Call" to dial.</small>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-        <button type="button" id="detailCallConfirm" class="btn btn-success"><i class="bi bi-telephone me-1"></i>Log &amp; Call</button>
+        <button type="button" class="btn btn-outline-secondary" id="detailCallCancel">Cancel</button>
+        <button type="button" id="detailCallConfirm" class="btn btn-success" disabled><i class="bi bi-telephone me-1"></i>Log &amp; Call</button>
       </div>
     </div>
   </div>
@@ -373,17 +372,28 @@ const isStaff = user.role === 'staff';
   var leadId = <%= lead.id %>;
   var _mobile = null;
   var _callModal = null;
+  var detailOutcomeSel = document.getElementById('detailCallOutcome');
+  var detailConfirmBtn = document.getElementById('detailCallConfirm');
+
+  detailOutcomeSel.addEventListener('change', function() {
+    detailConfirmBtn.disabled = !this.value;
+  });
+
+  document.getElementById('detailCallCancel').addEventListener('click', function() {
+    _callModal.hide();
+  });
 
   /* ── Call modal ──────────────────────────── */
   window.showDetailCallModal = function(mobile) {
     _mobile = mobile;
-    document.getElementById('detailCallOutcome').value = '';
+    detailOutcomeSel.value = '';
+    detailConfirmBtn.disabled = true;
     if (!_callModal) _callModal = new bootstrap.Modal(document.getElementById('detailCallModal'));
     _callModal.show();
   };
 
-  document.getElementById('detailCallConfirm').addEventListener('click', function() {
-    var outcome = document.getElementById('detailCallOutcome').value;
+  detailConfirmBtn.addEventListener('click', function() {
+    var outcome = detailOutcomeSel.value;
     var btn = this;
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Logging…';
@@ -394,13 +404,11 @@ const isStaff = user.role === 'staff';
     })
     .then(function(r) { return r.json(); })
     .then(function() {
-      btn.disabled = false;
       btn.innerHTML = '<i class="bi bi-telephone me-1"></i>Log &amp; Call';
       _callModal.hide();
       window.location.href = 'tel:' + _mobile;
     })
     .catch(function() {
-      btn.disabled = false;
       btn.innerHTML = '<i class="bi bi-telephone me-1"></i>Log &amp; Call';
       _callModal.hide();
       window.location.href = 'tel:' + _mobile;
