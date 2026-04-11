@@ -47,20 +47,49 @@ if (typeof statuses !== 'undefined' && statuses) {
 }
 dashCards.push(
   { href: '/leads?followup_type=today', icon: 'bi-calendar-check-fill', bg: '#fef3c7', color: '#d97706', value: (stats && stats.todayFollowup) || 0, label: "Today's Follow-up" },
-  { href: '/leads?followup_type=due', icon: 'bi-exclamation-circle-fill', bg: '#fce7f3', color: '#db2777', value: (stats && stats.dueFollowup) || 0, label: 'Due Follow-up' }
+  { href: '/leads?followup_type=due',   icon: 'bi-exclamation-circle-fill', bg: '#fce7f3', color: '#db2777', value: (stats && stats.dueFollowup) || 0, label: 'Due Follow-up' }
 );
 
 const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d9488','#d97706','#dc2626'];
 %>
 
+<!-- ── All Leads Overview ─────────────────────────────────────────────── -->
 <div class="d-flex align-items-center justify-content-between mb-3">
   <h6 class="section-heading"><i class="bi bi-bar-chart-fill me-2" style="color:var(--primary);"></i>All Leads Overview</h6>
-  <a href="/leads" class="btn btn-sm btn-outline-primary">View All Leads</a>
+  <div class="d-flex gap-2 align-items-center">
+    <button class="btn btn-sm btn-outline-secondary" id="customizeOverviewBtn" title="Customize visible cards" onclick="toggleCustomizePanel()">
+      <i class="bi bi-sliders"></i> Customize
+    </button>
+    <a href="/leads" class="btn btn-sm btn-outline-primary">View All Leads</a>
+  </div>
 </div>
 
-<div class="row g-2 g-md-3 mb-4">
+<!-- Customize panel -->
+<div id="customizePanel" style="display:none;" class="customize-panel mb-3">
+  <div class="customize-panel-inner">
+    <div class="customize-panel-title">
+      <i class="bi bi-sliders me-1"></i> Choose which cards to show
+      <button class="btn btn-xs ms-auto" onclick="selectAllCards(true)" style="font-size:.75rem; color:#4361ee; background:none; border:none; padding:0 4px; cursor:pointer;">All On</button>
+      <button class="btn btn-xs" onclick="selectAllCards(false)" style="font-size:.75rem; color:#94a3b8; background:none; border:none; padding:0 4px; cursor:pointer;">All Off</button>
+    </div>
+    <div class="customize-toggles" id="customizeToggles">
+      <% dashCards.forEach(c => { %>
+      <label class="customize-toggle-item" data-card-key="<%= encodeURIComponent(c.label) %>">
+        <div class="customize-toggle-icon" style="background:<%= c.bg %>;color:<%= c.color %>;"><i class="bi <%= c.icon %>"></i></div>
+        <span class="customize-toggle-label"><%= c.label %></span>
+        <div class="form-check form-switch mb-0 ms-auto">
+          <input class="form-check-input card-toggle" type="checkbox" data-card-key="<%= encodeURIComponent(c.label) %>" checked onchange="saveCardPrefs()">
+        </div>
+      </label>
+      <% }); %>
+    </div>
+  </div>
+</div>
+
+<!-- Stat cards row -->
+<div class="row g-2 g-md-3 mb-4" id="overviewCardsRow">
   <% dashCards.forEach(c => { %>
-  <div class="col-6 col-md-4 col-lg-3 col-xl-2">
+  <div class="col-6 col-md-4 col-lg-3 col-xl-2 dash-card-col" data-card-key="<%= encodeURIComponent(c.label) %>">
     <a href="<%= c.href %>" class="stat-card">
       <div class="stat-icon" style="background:<%= c.bg %>;color:<%= c.color %>;"><i class="bi <%= c.icon %>"></i></div>
       <div>
@@ -72,6 +101,7 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
   <% }); %>
 </div>
 
+<!-- ── Project Overview ───────────────────────────────────────────────── -->
 <% if (typeof projectCards !== 'undefined' && projectCards && projectCards.length) { %>
 <div class="d-flex align-items-center justify-content-between mb-3">
   <h6 class="section-heading"><i class="bi bi-buildings me-2" style="color:var(--primary);"></i>Project Overview</h6>
@@ -100,8 +130,8 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
       });
     }
     projStats.push(
-      { label: "Today's F/U", value: proj.todayFollowup, href: '/leads?' + pq + '&followup_type=today', icon: 'bi-calendar-check-fill', bg: '#fef9c3', color: '#a16207' },
-      { label: 'Due F/U', value: proj.dueFollowup, href: '/leads?' + pq + '&followup_type=due', icon: 'bi-exclamation-circle-fill', bg: '#fce7f3', color: '#db2777' }
+      { label: "Today's Follow-up", value: proj.todayFollowup, href: '/leads?' + pq + '&followup_type=today', icon: 'bi-calendar-check-fill', bg: '#fef9c3', color: '#a16207' },
+      { label: 'Due Follow-up',     value: proj.dueFollowup,   href: '/leads?' + pq + '&followup_type=due',   icon: 'bi-exclamation-circle-fill', bg: '#fce7f3', color: '#db2777' }
     );
   %>
   <div class="col-12">
@@ -122,7 +152,7 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
       <div class="project-card-body">
         <div class="project-stats-grid">
           <% projStats.forEach(s => { %>
-          <a href="<%= s.href %>" class="project-stat-chip">
+          <a href="<%= s.href %>" class="project-stat-chip proj-card-chip" data-card-key="<%= encodeURIComponent(s.label) %>">
             <div class="project-stat-icon" style="background:<%= s.bg %>;color:<%= s.color %>;">
               <i class="bi <%= s.icon %>"></i>
             </div>
@@ -207,6 +237,7 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
 </div>
 <% } %>
 
+<!-- ── All Due Follow-ups Table ───────────────────────────────────────── -->
 <div class="card">
   <div class="card-header d-flex align-items-center justify-content-between">
     <span><i class="bi bi-clock-history me-2"></i>All Due & Today's Follow-ups</span>
@@ -290,6 +321,65 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
     align-items: center;
   }
 
+  /* ── Customize panel ── */
+  .customize-panel {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    overflow: hidden;
+    animation: slideDown .18s ease;
+  }
+  @keyframes slideDown {
+    from { opacity: 0; transform: translateY(-6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .customize-panel-inner { padding: .75rem 1rem; }
+  .customize-panel-title {
+    display: flex;
+    align-items: center;
+    font-size: .82rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: .6rem;
+    gap: .25rem;
+  }
+  .customize-toggles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+  }
+  .customize-toggle-item {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    padding: .35rem .65rem .35rem .45rem;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: .82rem;
+    background: var(--body-bg);
+    transition: border-color .15s, background .15s;
+    user-select: none;
+  }
+  .customize-toggle-item:hover { border-color: #4361ee; background: #f0f4ff; }
+  .customize-toggle-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: .8rem;
+    flex-shrink: 0;
+  }
+  .customize-toggle-label { color: var(--text-primary); font-weight: 500; white-space: nowrap; }
+  .customize-toggle-item .form-check-input { cursor: pointer; }
+
+  /* hidden card col */
+  .dash-card-col.card-hidden { display: none !important; }
+  .proj-card-chip.card-hidden { display: none !important; }
+
+  /* ── Project cards ── */
   .project-card-redesign {
     border: 1px solid var(--border-color);
     border-radius: 12px;
@@ -305,28 +395,13 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
     flex-wrap: wrap;
   }
   .project-icon {
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.15rem;
-    flex-shrink: 0;
+    width: 40px; height: 40px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.15rem; flex-shrink: 0;
   }
-  .project-title {
-    font-weight: 700;
-    font-size: 1.08rem;
-    line-height: 1.25;
-  }
-  .project-subtitle {
-    font-size: .82rem;
-    color: #94a3b8;
-  }
-
-  .project-card-body {
-    padding: 1rem;
-  }
+  .project-title  { font-weight: 700; font-size: 1.08rem; line-height: 1.25; }
+  .project-subtitle { font-size: .82rem; color: #94a3b8; }
+  .project-card-body { padding: 1rem; }
 
   .project-stats-grid {
     display: grid;
@@ -334,112 +409,119 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
     gap: .5rem;
     margin-bottom: .75rem;
   }
-
   .project-stat-chip {
-    display: flex;
-    align-items: center;
-    gap: .5rem;
-    padding: .5rem .6rem;
-    border-radius: 10px;
-    text-decoration: none;
-    color: inherit;
+    display: flex; align-items: center; gap: .5rem;
+    padding: .5rem .6rem; border-radius: 10px;
+    text-decoration: none; color: inherit;
     transition: background .15s;
     border: 1px solid transparent;
   }
-  .project-stat-chip:hover {
-    background: var(--body-bg);
-    border-color: var(--border-color);
-  }
+  .project-stat-chip:hover { background: var(--body-bg); border-color: var(--border-color); }
   .project-stat-icon {
-    width: 34px;
-    height: 34px;
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: .9rem;
-    flex-shrink: 0;
+    width: 34px; height: 34px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: .9rem; flex-shrink: 0;
   }
   .project-stat-info { min-width: 0; }
-  .project-stat-value {
-    font-weight: 700;
-    font-size: 1.1rem;
-    line-height: 1.15;
-  }
-  .project-stat-label {
-    font-size: .72rem;
-    color: #64748b;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+  .project-stat-value { font-weight: 700; font-size: 1.1rem; line-height: 1.15; }
+  .project-stat-label { font-size: .72rem; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  .project-followups {
-    border-top: 1px solid var(--border-color);
-    padding-top: .65rem;
-  }
+  .project-followups { border-top: 1px solid var(--border-color); padding-top: .65rem; }
   .project-followups-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: .4rem;
-    font-size: .85rem;
-    font-weight: 600;
-    color: var(--text-secondary);
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: .4rem; font-size: .85rem; font-weight: 600; color: var(--text-secondary);
   }
-  .project-followups .table {
-    font-size: .85rem;
-  }
-  .project-followups .table th {
-    font-size: .72rem;
-    text-transform: uppercase;
-    letter-spacing: .04em;
-    color: #94a3b8;
-    padding: .35rem .5rem;
-  }
-  .project-followups .table td {
-    padding: .4rem .5rem;
-    vertical-align: middle;
-  }
-
-  .project-fu-mobile {
-    padding: .6rem;
-    border-bottom: 1px solid var(--border-color);
-  }
-  .project-fu-mobile:last-child {
-    border-bottom: none;
-  }
+  .project-followups .table { font-size: .85rem; }
+  .project-followups .table th { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: #94a3b8; padding: .35rem .5rem; }
+  .project-followups .table td { padding: .4rem .5rem; vertical-align: middle; }
+  .project-fu-mobile { padding: .6rem; border-bottom: 1px solid var(--border-color); }
+  .project-fu-mobile:last-child { border-bottom: none; }
 
   @media (max-width: 576px) {
-    .project-stats-grid {
-      grid-template-columns: repeat(3, 1fr);
-      gap: .35rem;
-    }
-    .project-stat-chip {
-      padding: .4rem;
-      gap: .35rem;
-    }
-    .project-stat-icon {
-      width: 30px;
-      height: 30px;
-      font-size: .8rem;
-      border-radius: 7px;
-    }
+    .project-stats-grid { grid-template-columns: repeat(3, 1fr); gap: .35rem; }
+    .project-stat-chip { padding: .4rem; gap: .35rem; }
+    .project-stat-icon { width: 30px; height: 30px; font-size: .8rem; border-radius: 7px; }
     .project-stat-value { font-size: .95rem; }
     .project-stat-label { font-size: .68rem; }
     .project-card-body { padding: .75rem; }
     .project-card-header { padding: .7rem .75rem; }
     .project-icon { width: 34px; height: 34px; font-size: 1rem; }
     .project-title { font-size: .98rem; }
+    .customize-toggles { gap: .3rem; }
+    .customize-toggle-item { font-size: .78rem; padding: .3rem .5rem; }
   }
   @media (min-width: 768px) {
-    .project-stats-grid {
-      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    }
+    .project-stats-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
   }
   @media (min-width: 1200px) {
-    .project-stats-grid {
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    }
+    .project-stats-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
   }
 </style>
+
+<script>
+(function() {
+  var PREF_KEY = 'dashCardPrefs_<%= user && user.id ? user.id : "guest" %>';
+
+  // Load saved prefs from localStorage
+  function loadPrefs() {
+    try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); }
+    catch(e) { return {}; }
+  }
+
+  // Save current toggle states to localStorage
+  function saveCardPrefs() {
+    var prefs = {};
+    document.querySelectorAll('.card-toggle').forEach(function(cb) {
+      prefs[cb.dataset.cardKey] = cb.checked;
+    });
+    localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
+    applyPrefs(prefs);
+  }
+  window.saveCardPrefs = saveCardPrefs;
+
+  // Apply visibility to all card cols and project chips
+  function applyPrefs(prefs) {
+    // Global overview row
+    document.querySelectorAll('.dash-card-col').forEach(function(col) {
+      var key = col.dataset.cardKey;
+      var visible = prefs[key] !== false; // default visible
+      col.classList.toggle('card-hidden', !visible);
+    });
+    // Project stat chips (same keys)
+    document.querySelectorAll('.proj-card-chip').forEach(function(chip) {
+      var key = chip.dataset.cardKey;
+      var visible = prefs[key] !== false;
+      chip.classList.toggle('card-hidden', !visible);
+    });
+    // Sync toggle checkboxes
+    document.querySelectorAll('.card-toggle').forEach(function(cb) {
+      var key = cb.dataset.cardKey;
+      cb.checked = prefs[key] !== false;
+    });
+  }
+
+  // Select all / none
+  function selectAllCards(state) {
+    document.querySelectorAll('.card-toggle').forEach(function(cb) { cb.checked = state; });
+    saveCardPrefs();
+  }
+  window.selectAllCards = selectAllCards;
+
+  // Toggle panel visibility
+  function toggleCustomizePanel() {
+    var panel = document.getElementById('customizePanel');
+    var isOpen = panel.style.display !== 'none';
+    panel.style.display = isOpen ? 'none' : '';
+    var btn = document.getElementById('customizeOverviewBtn');
+    if (btn) btn.classList.toggle('active', !isOpen);
+  }
+  window.toggleCustomizePanel = toggleCustomizePanel;
+
+  // On page load: apply saved prefs immediately
+  document.addEventListener('DOMContentLoaded', function() {
+    applyPrefs(loadPrefs());
+  });
+  // Also apply right now (before DOMContentLoaded) to prevent flash
+  applyPrefs(loadPrefs());
+})();
+</script>
