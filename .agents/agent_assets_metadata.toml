@@ -18,3 +18,9 @@ id = "J2uEvaCSOheXoLWMM-ybY"
 uri = "file://leadslms-hostinger.zip"
 type = "unspecified"
 title = "LeadsLMS — Hostinger Package (No Terminal Needed)"
+
+[[outputs]]
+id = "mgYl7cvrLzBON3w4TDujn"
+uri = "file://artifacts/crm/public/FinalVersion-0.1.zip"
+type = "unspecified"
+title = "FinalVersion-0.1 — LeadsLMS Complete Package"
