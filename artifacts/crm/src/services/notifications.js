@@ -46,7 +46,7 @@ function startNotificationCron() {
         WHERE l.next_followup_date = ?
           AND l.next_followup_time >= ?
           AND l.next_followup_time < ?
-          AND l.followup_notified = 0
+          AND l.followup_notified = false
           AND l.assigned_to IS NOT NULL
       `, [today, currentTime, nextTime]);
 
@@ -57,7 +57,7 @@ function startNotificationCron() {
           body: `${lead.full_name} · ${lead.project_name || 'Lead'} · ${lead.status}`,
           url: `/leads/${lead.id}`
         });
-        await execute('UPDATE leads SET followup_notified = 1 WHERE id = ?', [lead.id]);
+        await execute('UPDATE leads SET followup_notified = true WHERE id = ?', [lead.id]);
       }
 
       const dueTracks = await query(`
@@ -70,7 +70,7 @@ function startNotificationCron() {
         WHERE lst.next_followup_date = ?
           AND lst.next_followup_time >= ?
           AND lst.next_followup_time < ?
-          AND lst.followup_notified = 0
+          AND lst.followup_notified = false
       `, [today, currentTime, nextTime]);
 
       for (const track of dueTracks) {
@@ -80,7 +80,7 @@ function startNotificationCron() {
           body: `${track.full_name} · ${track.project_name || 'Lead'} · ${track.track_status || track.lead_status}`,
           url: `/leads/${track.lead_id}`
         });
-        await execute('UPDATE lead_staff_tracks SET followup_notified = 1 WHERE id = ?', [track.id]);
+        await execute('UPDATE lead_staff_tracks SET followup_notified = true WHERE id = ?', [track.id]);
       }
     } catch (err) {
       console.error('Notification cron error:', err.message);

@@ -740,7 +740,7 @@ router.post('/:id', requireAuth, async (req, res) => {
     const oldDate = lead.next_followup_date ? String(lead.next_followup_date).slice(0, 10) : null;
     if (next_followup_date && next_followup_date !== oldDate) {
       await logActivity(leadId, user.id, 'Follow-up Set', `Next follow-up: ${next_followup_date} ${next_followup_time || ''}`);
-      await execute('UPDATE leads SET followup_notified = 0 WHERE id = ?', [leadId]);
+      await execute('UPDATE leads SET followup_notified = false WHERE id = ?', [leadId]);
     }
     const newAssignedTo = assigned_to || null;
     const oldAssignedTo = lead.assigned_to || null;
@@ -815,10 +815,10 @@ router.post('/:id/followup', requireAuth, async (req, res) => {
       const track = await queryOne('SELECT id FROM lead_staff_tracks WHERE lead_id = ? AND staff_id = ?', [leadId, user.id]);
       if (track) {
         if (remark) {
-          await execute('UPDATE lead_staff_tracks SET next_followup_date=?, next_followup_time=?, last_remark=?, followup_notified=0, first_actioned_at=COALESCE(first_actioned_at,NOW()), updated_at=NOW() WHERE id=?',
+          await execute('UPDATE lead_staff_tracks SET next_followup_date=?, next_followup_time=?, last_remark=?, followup_notified=false, first_actioned_at=COALESCE(first_actioned_at,NOW()), updated_at=NOW() WHERE id=?',
             [next_followup_date, next_followup_time || null, remark, track.id]);
         } else {
-          await execute('UPDATE lead_staff_tracks SET next_followup_date=?, next_followup_time=?, followup_notified=0, first_actioned_at=COALESCE(first_actioned_at,NOW()), updated_at=NOW() WHERE id=?',
+          await execute('UPDATE lead_staff_tracks SET next_followup_date=?, next_followup_time=?, followup_notified=false, first_actioned_at=COALESCE(first_actioned_at,NOW()), updated_at=NOW() WHERE id=?',
             [next_followup_date, next_followup_time || null, track.id]);
         }
         await logTrackActivity(leadId, user.id, 'Follow-up Set', `Next follow-up: ${next_followup_date} ${next_followup_time || ''}${remark ? ' — ' + remark : ''}`);
@@ -829,10 +829,10 @@ router.post('/:id/followup', requireAuth, async (req, res) => {
     }
 
     if (remark) {
-      await execute('UPDATE leads SET next_followup_date=?, next_followup_time=?, last_remark=?, followup_notified=0, updated_at=NOW() WHERE id=?',
+      await execute('UPDATE leads SET next_followup_date=?, next_followup_time=?, last_remark=?, followup_notified=false, updated_at=NOW() WHERE id=?',
         [next_followup_date, next_followup_time || null, remark, leadId]);
     } else {
-      await execute('UPDATE leads SET next_followup_date=?, next_followup_time=?, followup_notified=0, updated_at=NOW() WHERE id=?',
+      await execute('UPDATE leads SET next_followup_date=?, next_followup_time=?, followup_notified=false, updated_at=NOW() WHERE id=?',
         [next_followup_date, next_followup_time || null, leadId]);
     }
     await logActivity(leadId, user.id, 'Follow-up Set', `Next follow-up: ${next_followup_date} ${next_followup_time || ''}${remark ? ' — ' + remark : ''}`);
