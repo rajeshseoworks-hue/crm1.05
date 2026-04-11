@@ -73,15 +73,22 @@ async function testConnection() {
 function adaptSql(sql) {
   if (!isPostgres) return sql;
 
-  const isIgnore          = /INSERT IGNORE INTO/i.test(sql);
-  const hasOnDuplicate    = /ON DUPLICATE KEY UPDATE/i.test(sql);
+  const isIgnore            = /INSERT IGNORE INTO/i.test(sql);
+  const hasOnDuplicate      = /ON DUPLICATE KEY UPDATE/i.test(sql);
   const isCustomFieldInsert = /INSERT.*lead_custom_field_values/i.test(sql);
+  const isPushSubInsert     = /INSERT.*push_subscriptions/i.test(sql);
 
   let i = 0;
   sql = sql.replace(/\?/g, () => `$${++i}`);
   sql = sql.replace(/INSERT IGNORE INTO/gi, 'INSERT INTO');
-  sql = sql.replace(/ON DUPLICATE KEY UPDATE\s+\w+\s*=\s*\$\d+/gi, 'ON CONFLICT DO NOTHING');
-  sql = sql.replace(/ON DUPLICATE KEY UPDATE\s+\w+\s*=\s*VALUES\(\w+\)/gi, 'ON CONFLICT DO NOTHING');
+
+  if (isPushSubInsert && hasOnDuplicate) {
+    sql = sql.replace(/ON DUPLICATE KEY UPDATE[\s\S]*/gi,
+      'ON CONFLICT (endpoint) DO UPDATE SET p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth, user_id = EXCLUDED.user_id');
+  } else {
+    sql = sql.replace(/ON DUPLICATE KEY UPDATE\s+\w+\s*=\s*\$\d+/gi, 'ON CONFLICT DO NOTHING');
+    sql = sql.replace(/ON DUPLICATE KEY UPDATE\s+\w+\s*=\s*VALUES\(\w+\)/gi, 'ON CONFLICT DO NOTHING');
+  }
 
   if (isCustomFieldInsert && hasOnDuplicate) {
     sql = sql.replace(/ON CONFLICT DO NOTHING/i,
