@@ -368,57 +368,74 @@ const isStaff = user.role === 'staff';
 </div>
 
 <script>
-var _detailMobile = null;
-var _detailLeadId = <%= lead.id %>;
-var csrfToken = document.querySelector('meta[name="csrf-token"]') ? document.querySelector('meta[name="csrf-token"]').content : '';
+(function() {
+  var csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
+  var leadId = <%= lead.id %>;
+  var _mobile = null;
+  var _callModal = null;
 
-function showDetailCallModal(mobile) {
-  _detailMobile = mobile;
-  document.getElementById('detailCallOutcome').value = '';
-  new bootstrap.Modal(document.getElementById('detailCallModal')).show();
-}
+  /* ── Call modal ──────────────────────────── */
+  window.showDetailCallModal = function(mobile) {
+    _mobile = mobile;
+    document.getElementById('detailCallOutcome').value = '';
+    if (!_callModal) _callModal = new bootstrap.Modal(document.getElementById('detailCallModal'));
+    _callModal.show();
+  };
 
-document.getElementById('detailCallConfirm').addEventListener('click', function() {
-  var outcome = document.getElementById('detailCallOutcome').value;
-  var btn = this;
-  btn.disabled = true;
-  btn.textContent = 'Logging…';
-  fetch('/leads/' + _detailLeadId + '/log-call', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
-    body: JSON.stringify({ outcome: outcome })
-  }).then(function(r) { return r.json(); }).then(function(data) {
-    btn.disabled = false;
-    btn.textContent = 'Log & Call';
-    bootstrap.Modal.getInstance(document.getElementById('detailCallModal')).hide();
-    window.location.href = 'tel:' + _detailMobile;
-  }).catch(function() {
-    btn.disabled = false;
-    btn.textContent = 'Log & Call';
-    bootstrap.Modal.getInstance(document.getElementById('detailCallModal')).hide();
-    window.location.href = 'tel:' + _detailMobile;
-  });
-});
-
-function detailLogWa(mobile, vars) {
-  fetch('/leads/' + _detailLeadId + '/log-whatsapp', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
-    body: JSON.stringify({})
-  }).catch(function(){});
-  window.open(waUrl(mobile, vars));
-}
-
-document.querySelectorAll('.detail-interest-btn').forEach(function(btn) {
-  btn.addEventListener('click', function() {
-    var level = this.dataset.level;
-    fetch('/leads/' + _detailLeadId + '/interest', {
+  document.getElementById('detailCallConfirm').addEventListener('click', function() {
+    var outcome = document.getElementById('detailCallOutcome').value;
+    var btn = this;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Logging…';
+    fetch('/leads/' + leadId + '/log-call', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
-      body: JSON.stringify({ level: level })
-    }).then(function(r) { return r.json(); }).then(function(d) {
-      if (d.ok) { location.reload(); }
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+      body: JSON.stringify({ outcome: outcome })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function() {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-telephone me-1"></i>Log &amp; Call';
+      _callModal.hide();
+      window.location.href = 'tel:' + _mobile;
+    })
+    .catch(function() {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-telephone me-1"></i>Log &amp; Call';
+      _callModal.hide();
+      window.location.href = 'tel:' + _mobile;
     });
   });
-});
+
+  /* ── WhatsApp log ────────────────────────── */
+  window.detailLogWa = function(mobile, vars) {
+    fetch('/leads/' + leadId + '/log-whatsapp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+      body: JSON.stringify({})
+    }).catch(function(){});
+    window.open(waUrl(mobile, vars));
+  };
+
+  /* ── Interest buttons ────────────────────── */
+  document.querySelectorAll('.detail-interest-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var level = this.dataset.level;
+      var me = this;
+      me.disabled = true;
+      fetch('/leads/' + leadId + '/interest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+        body: JSON.stringify({ level: level })
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        if (d.ok) { location.reload(); }
+        else { me.disabled = false; }
+      })
+      .catch(function() { me.disabled = false; });
+    });
+  });
+
+})();
 </script>

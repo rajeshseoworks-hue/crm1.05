@@ -677,73 +677,91 @@ document.getElementById('bulkForm').addEventListener('submit', function(e) {
     });
   });
 })();
+</script>
 
-var _callLeadId = null, _callMobile = null;
-function showCallModal(leadId, mobile) {
-  _callLeadId = leadId;
-  _callMobile = mobile;
-  document.getElementById('callOutcome').value = '';
-  var m = new bootstrap.Modal(document.getElementById('callModal'));
-  m.show();
-}
+<script>
+(function() {
+  var csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
 
-document.getElementById('callModalConfirm').addEventListener('click', function() {
-  var outcome = document.getElementById('callOutcome').value;
-  var btn = this;
-  btn.disabled = true;
-  btn.textContent = 'Logging…';
-  fetch('/leads/' + _callLeadId + '/log-call', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
-    body: JSON.stringify({ outcome: outcome })
-  }).then(function(r) { return r.json(); }).then(function(data) {
-    btn.disabled = false;
-    btn.textContent = 'Log & Call';
-    bootstrap.Modal.getInstance(document.getElementById('callModal')).hide();
-    if (data.ok) {
-      window.location.href = 'tel:' + _callMobile;
-    } else {
-      alert('Failed to log call.');
-    }
-  }).catch(function() {
-    btn.disabled = false;
-    btn.textContent = 'Log & Call';
-    bootstrap.Modal.getInstance(document.getElementById('callModal')).hide();
-    window.location.href = 'tel:' + _callMobile;
-  });
-});
+  /* ── Call modal ────────────────────────────────────────── */
+  var _callLeadId = null, _callMobile = null, _callModal = null;
 
-function logWaClick(leadId, mobile, vars) {
-  fetch('/leads/' + leadId + '/log-whatsapp', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
-    body: JSON.stringify({})
-  }).catch(function(){});
-  window.open(waUrl(mobile, vars));
-}
+  window.showCallModal = function(leadId, mobile) {
+    _callLeadId = leadId;
+    _callMobile = mobile;
+    document.getElementById('callOutcome').value = '';
+    if (!_callModal) _callModal = new bootstrap.Modal(document.getElementById('callModal'));
+    _callModal.show();
+  };
 
-var _interestLeadId = null;
-function showInterestModal(leadId, current) {
-  _interestLeadId = leadId;
-  document.querySelectorAll('.interest-level-btn').forEach(function(btn) {
-    btn.classList.toggle('active', btn.dataset.level === current);
-  });
-  new bootstrap.Modal(document.getElementById('interestModal')).show();
-}
-
-document.querySelectorAll('.interest-level-btn').forEach(function(btn) {
-  btn.addEventListener('click', function() {
-    var level = this.dataset.level;
-    fetch('/leads/' + _interestLeadId + '/interest', {
+  document.getElementById('callModalConfirm').addEventListener('click', function() {
+    var outcome = document.getElementById('callOutcome').value;
+    var btn = this;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Logging…';
+    fetch('/leads/' + _callLeadId + '/log-call', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
-      body: JSON.stringify({ level: level })
-    }).then(function(r) { return r.json(); }).then(function(d) {
-      if (d.ok) { location.reload(); }
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+      body: JSON.stringify({ outcome: outcome })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-telephone me-1"></i>Log &amp; Call';
+      _callModal.hide();
+      window.location.href = 'tel:' + _callMobile;
+    })
+    .catch(function() {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-telephone me-1"></i>Log &amp; Call';
+      _callModal.hide();
+      window.location.href = 'tel:' + _callMobile;
     });
-    bootstrap.Modal.getInstance(document.getElementById('interestModal')).hide();
   });
-});
+
+  /* ── WhatsApp log ──────────────────────────────────────── */
+  window.logWaClick = function(leadId, mobile, vars) {
+    fetch('/leads/' + leadId + '/log-whatsapp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+      body: JSON.stringify({})
+    }).catch(function(){});
+    window.open(waUrl(mobile, vars));
+  };
+
+  /* ── Interest modal ────────────────────────────────────── */
+  var _interestLeadId = null, _interestModal = null;
+
+  window.showInterestModal = function(leadId, current) {
+    _interestLeadId = leadId;
+    document.querySelectorAll('.interest-level-btn').forEach(function(b) {
+      b.classList.toggle('active', b.dataset.level === current);
+    });
+    if (!_interestModal) _interestModal = new bootstrap.Modal(document.getElementById('interestModal'));
+    _interestModal.show();
+  };
+
+  document.querySelectorAll('.interest-level-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var level = this.dataset.level;
+      var me = this;
+      me.disabled = true;
+      _interestModal.hide();
+      fetch('/leads/' + _interestLeadId + '/interest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+        body: JSON.stringify({ level: level })
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        if (d.ok) { location.reload(); }
+        else { me.disabled = false; alert('Failed to update interest level.'); }
+      })
+      .catch(function() { me.disabled = false; });
+    });
+  });
+
+})();
 </script>
 
 <style>
