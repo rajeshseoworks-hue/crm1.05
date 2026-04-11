@@ -10,8 +10,28 @@ router.get('/', requireAuth, async (req, res) => {
     return res.redirect('/dashboard');
   }
 
-  const { date } = req.query;
-  const today = date || new Date().toISOString().split('T')[0];
+  const { date_from, date_to, preset } = req.query;
+  const today = new Date().toISOString().split('T')[0];
+
+  let fromDate = date_from || today;
+  let toDate = date_to || today;
+  let activePreset = preset || 'today';
+
+  if (preset === 'today') { fromDate = today; toDate = today; }
+  else if (preset === 'week') {
+    const d = new Date(); d.setDate(d.getDate() - d.getDay() + 1);
+    fromDate = d.toISOString().split('T')[0];
+    toDate = today;
+  }
+  else if (preset === 'month') {
+    fromDate = today.slice(0, 8) + '01';
+    toDate = today;
+  }
+  else if (preset === 'custom' || (date_from && date_to)) {
+    activePreset = 'custom';
+  }
+
+  if (fromDate > toDate) toDate = fromDate;
 
   try {
     let staffQuery, staffParams;
@@ -25,22 +45,22 @@ router.get('/', requireAuth, async (req, res) => {
     const staff = await query(staffQuery, staffParams);
 
     if (!staff.length) {
-      return res.render('leaderboard', { title: 'Daily Leaderboard', leaderboard: [], date: today });
+      return res.render('leaderboard', { title: 'Leaderboard', leaderboard: [], fromDate, toDate, activePreset });
     }
 
     const staffIds = staff.map(s => s.id);
     const ph = staffIds.map(() => '?').join(',');
 
     const callRows = await query(
-      `SELECT user_id, COUNT(*) as cnt FROM lead_call_logs WHERE user_id IN (${ph}) AND DATE(created_at) = ? GROUP BY user_id`,
-      [...staffIds, today]
+      `SELECT user_id, COUNT(*) as cnt FROM lead_call_logs WHERE user_id IN (${ph}) AND DATE(created_at) BETWEEN ? AND ? GROUP BY user_id`,
+      [...staffIds, fromDate, toDate]
     );
     const callMap = {};
     callRows.forEach(r => { callMap[r.user_id] = parseInt(r.cnt || 0); });
 
     const actRows = await query(
-      `SELECT user_id, action, COUNT(*) as cnt FROM lead_activity_logs WHERE user_id IN (${ph}) AND DATE(created_at) = ? AND action IN ('Follow-up Set','Remark Added','Status Changed') GROUP BY user_id, action`,
-      [...staffIds, today]
+      `SELECT user_id, action, COUNT(*) as cnt FROM lead_activity_logs WHERE user_id IN (${ph}) AND DATE(created_at) BETWEEN ? AND ? AND action IN ('Follow-up Set','Remark Added','Status Changed') GROUP BY user_id, action`,
+      [...staffIds, fromDate, toDate]
     );
     const followupMap = {}, remarkMap = {}, statusMap = {};
     actRows.forEach(r => {
@@ -51,8 +71,8 @@ router.get('/', requireAuth, async (req, res) => {
     });
 
     const visitRows = await query(
-      `SELECT user_id, action, COUNT(*) as cnt FROM lead_activity_logs WHERE user_id IN (${ph}) AND DATE(created_at) = ? AND action LIKE 'Visit%' GROUP BY user_id, action`,
-      [...staffIds, today]
+      `SELECT user_id, action, COUNT(*) as cnt FROM lead_activity_logs WHERE user_id IN (${ph}) AND DATE(created_at) BETWEEN ? AND ? AND action LIKE 'Visit%' GROUP BY user_id, action`,
+      [...staffIds, fromDate, toDate]
     );
     const visitPlanMap = {}, visitDoneMap = {};
     visitRows.forEach(r => {
@@ -76,7 +96,7 @@ router.get('/', requireAuth, async (req, res) => {
 
     leaderboard.sort((a, b) => b.total - a.total || b.calls - a.calls);
 
-    res.render('leaderboard', { title: 'Daily Leaderboard', leaderboard, date: today });
+    res.render('leaderboard', { title: 'Leaderboard', leaderboard, fromDate, toDate, activePreset });
   } catch (err) {
     console.error('Leaderboard error:', err);
     req.flash('error', 'Failed to load leaderboard.');

@@ -186,8 +186,8 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
                   <td><small class="<%= isOverdue ? 'text-danger fw-semibold' : '' %>"><%= lead.next_followup_date ? String(lead.next_followup_date).slice(0,10) : '-' %></small></td>
                   <td>
                     <div class="d-flex gap-1">
-                      <a href="tel:<%= lead.mobile %>" class="btn btn-xs btn-outline-success py-0 px-1" title="Call"><i class="bi bi-telephone"></i></a>
-                      <a href="#" onclick="window.open(waUrl('<%= lead.mobile %>',{name:'<%= (lead.full_name||'').replace(/'/g,"\\'") %>',phone:'<%= lead.mobile %>',project:'<%= (proj.name||'').replace(/'/g,"\\'") %>',status:'<%= (lead.status||'').replace(/'/g,"\\'") %>',assigned_to:'<%= (lead.assigned_name||'').replace(/'/g,"\\'") %>'}));return false;" class="btn btn-xs text-white py-0 px-1" title="WhatsApp" style="background:#25D366;border-color:#25D366;"><i class="bi bi-whatsapp"></i></a>
+                      <button type="button" class="btn btn-xs btn-outline-success py-0 px-1" title="Call" onclick="dashShowCallModal(<%= lead.id %>,'<%= lead.mobile %>')"><i class="bi bi-telephone"></i></button>
+                      <a href="#" onclick="dashLogWa(<%= lead.id %>,'<%= lead.mobile %>',{name:'<%= (lead.full_name||'').replace(/'/g,"\\'") %>',phone:'<%= lead.mobile %>',project:'<%= (proj.name||'').replace(/'/g,"\\'") %>',status:'<%= (lead.status||'').replace(/'/g,"\\'") %>',assigned_to:'<%= (lead.assigned_name||'').replace(/'/g,"\\'") %>'});return false;" class="btn btn-xs text-white py-0 px-1" title="WhatsApp" style="background:#25D366;border-color:#25D366;"><i class="bi bi-whatsapp"></i></a>
                     </div>
                   </td>
                 </tr>
@@ -211,8 +211,8 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
                   <i class="bi bi-calendar3 me-1"></i><%= lead.next_followup_date ? String(lead.next_followup_date).slice(0,10) : '-' %>
                 </span>
                 <div class="d-flex gap-1">
-                  <a href="tel:<%= lead.mobile %>" class="btn btn-sm btn-outline-success" style="font-size:.8rem; padding:3px 8px;"><i class="bi bi-telephone"></i></a>
-                  <a href="#" onclick="window.open(waUrl('<%= lead.mobile %>',{name:'<%= (lead.full_name||'').replace(/'/g,"\\'") %>',phone:'<%= lead.mobile %>',project:'<%= (proj.name||'').replace(/'/g,"\\'") %>',status:'<%= (lead.status||'').replace(/'/g,"\\'") %>',assigned_to:'<%= (lead.assigned_name||'').replace(/'/g,"\\'") %>'}));return false;" class="btn btn-sm text-white" style="font-size:.8rem; padding:3px 8px; background:#25D366;"><i class="bi bi-whatsapp"></i></a>
+                  <button type="button" class="btn btn-sm btn-outline-success" style="font-size:.8rem; padding:3px 8px;" onclick="dashShowCallModal(<%= lead.id %>,'<%= lead.mobile %>')"><i class="bi bi-telephone"></i></button>
+                  <a href="#" onclick="dashLogWa(<%= lead.id %>,'<%= lead.mobile %>',{name:'<%= (lead.full_name||'').replace(/'/g,"\\'") %>',phone:'<%= lead.mobile %>',project:'<%= (proj.name||'').replace(/'/g,"\\'") %>',status:'<%= (lead.status||'').replace(/'/g,"\\'") %>',assigned_to:'<%= (lead.assigned_name||'').replace(/'/g,"\\'") %>'});return false;" class="btn btn-sm text-white" style="font-size:.8rem; padding:3px 8px; background:#25D366;"><i class="bi bi-whatsapp"></i></a>
                   <a href="/leads/<%= lead.id %>" class="btn btn-sm btn-outline-primary" style="font-size:.8rem; padding:3px 8px;">View</a>
                 </div>
               </div>
@@ -262,8 +262,8 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
                 <td><small class="<%= isOverdue ? 'text-danger fw-semibold' : '' %>"><%= lead.next_followup_date ? String(lead.next_followup_date).slice(0,10) : '-' %> <%= lead.next_followup_time || '' %></small></td>
                 <td>
                   <div class="d-flex gap-1">
-                    <a href="tel:<%= lead.mobile %>" class="btn btn-xs btn-outline-success btn-sm py-0 px-1" title="Call"><i class="bi bi-telephone"></i></a>
-                    <a href="#" onclick="window.open(waUrl('<%= lead.mobile %>',{name:'<%= (lead.full_name||'').replace(/'/g,"\\'") %>',phone:'<%= lead.mobile %>',project:'<%= (lead.project_name||'').replace(/'/g,"\\'") %>',status:'<%= (lead.status||'').replace(/'/g,"\\'") %>',assigned_to:'<%= (lead.assigned_name||'').replace(/'/g,"\\'") %>'}));return false;" class="btn btn-xs btn-sm py-0 px-1 text-white" title="WhatsApp" style="background:#25D366;border-color:#25D366;"><i class="bi bi-whatsapp"></i></a>
+                    <button type="button" class="btn btn-xs btn-outline-success btn-sm py-0 px-1" title="Call" onclick="dashShowCallModal(<%= lead.id %>,'<%= lead.mobile %>')"><i class="bi bi-telephone"></i></button>
+                    <a href="#" onclick="dashLogWa(<%= lead.id %>,'<%= lead.mobile %>',{name:'<%= (lead.full_name||'').replace(/'/g,"\\'") %>',phone:'<%= lead.mobile %>',project:'<%= (lead.project_name||'').replace(/'/g,"\\'") %>',status:'<%= (lead.status||'').replace(/'/g,"\\'") %>',assigned_to:'<%= (lead.assigned_name||'').replace(/'/g,"\\'") %>'});return false;" class="btn btn-xs btn-sm py-0 px-1 text-white" title="WhatsApp" style="background:#25D366;border-color:#25D366;"><i class="bi bi-whatsapp"></i></a>
                     <a href="/leads/<%= lead.id %>" class="btn btn-xs btn-outline-primary btn-sm py-0 px-1" title="View"><i class="bi bi-eye"></i></a>
                   </div>
                 </td>
@@ -294,8 +294,8 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
                 <i class="bi bi-calendar3 me-1"></i><%= lead.next_followup_date ? String(lead.next_followup_date).slice(0,10) : '-' %>
               </span>
               <div class="d-flex gap-2">
-                <a href="tel:<%= lead.mobile %>" class="btn btn-sm btn-outline-success" style="font-size:.88rem; padding:5px 12px;"><i class="bi bi-telephone"></i></a>
-                <a href="#" onclick="window.open(waUrl('<%= lead.mobile %>',{name:'<%= (lead.full_name||'').replace(/'/g,"\\'") %>',phone:'<%= lead.mobile %>',project:'<%= (lead.project_name||'').replace(/'/g,"\\'") %>',status:'<%= (lead.status||'').replace(/'/g,"\\'") %>',assigned_to:'<%= (lead.assigned_name||'').replace(/'/g,"\\'") %>'}));return false;" class="btn btn-sm text-white" style="font-size:.88rem; padding:5px 12px; background:#25D366;"><i class="bi bi-whatsapp"></i></a>
+                <button type="button" class="btn btn-sm btn-outline-success" style="font-size:.88rem; padding:5px 12px;" onclick="dashShowCallModal(<%= lead.id %>,'<%= lead.mobile %>')"><i class="bi bi-telephone"></i></button>
+                <a href="#" onclick="dashLogWa(<%= lead.id %>,'<%= lead.mobile %>',{name:'<%= (lead.full_name||'').replace(/'/g,"\\'") %>',phone:'<%= lead.mobile %>',project:'<%= (lead.project_name||'').replace(/'/g,"\\'") %>',status:'<%= (lead.status||'').replace(/'/g,"\\'") %>',assigned_to:'<%= (lead.assigned_name||'').replace(/'/g,"\\'") %>'});return false;" class="btn btn-sm text-white" style="font-size:.88rem; padding:5px 12px; background:#25D366;"><i class="bi bi-whatsapp"></i></a>
                 <a href="/leads/<%= lead.id %>" class="btn btn-sm btn-outline-primary" style="font-size:.88rem; padding:5px 12px;">View</a>
               </div>
             </div>
@@ -457,6 +457,93 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
     .project-stats-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
   }
 </style>
+
+<!-- ── Dashboard Call Log Modal ───────────────────────────────────────── -->
+<div class="modal fade" id="dashCallModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-telephone-fill text-success me-2"></i>Log Call</h5>
+      </div>
+      <div class="modal-body">
+        <label class="form-label fw-semibold">Call Outcome <span class="text-danger">*</span></label>
+        <select id="dashCallOutcome" class="form-select">
+          <option value="">— Select outcome —</option>
+          <option value="Connected">Connected</option>
+          <option value="Not Reachable">Not Reachable</option>
+          <option value="Call Back Later">Call Back Later</option>
+          <option value="Interested">Interested</option>
+          <option value="Not Interested">Not Interested</option>
+          <option value="Switched Off">Switched Off</option>
+          <option value="Busy">Busy</option>
+        </select>
+        <small class="text-muted d-block mt-2"><i class="bi bi-info-circle me-1"></i>Select an outcome, then click "Log &amp; Call" to dial.</small>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" id="dashCallCancel">Cancel</button>
+        <button type="button" id="dashCallConfirm" class="btn btn-success" disabled><i class="bi bi-telephone me-1"></i>Log &amp; Call</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  var csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
+  var _dashLeadId = null, _dashMobile = null, _dashModal = null;
+  var outcomeSel = document.getElementById('dashCallOutcome');
+  var confirmBtn = document.getElementById('dashCallConfirm');
+
+  outcomeSel.addEventListener('change', function() {
+    confirmBtn.disabled = !this.value;
+  });
+
+  document.getElementById('dashCallCancel').addEventListener('click', function() {
+    _dashModal.hide();
+  });
+
+  window.dashShowCallModal = function(leadId, mobile) {
+    _dashLeadId = leadId;
+    _dashMobile = mobile;
+    outcomeSel.value = '';
+    confirmBtn.disabled = true;
+    if (!_dashModal) _dashModal = new bootstrap.Modal(document.getElementById('dashCallModal'));
+    _dashModal.show();
+  };
+
+  confirmBtn.addEventListener('click', function() {
+    var outcome = outcomeSel.value;
+    var btn = this;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Logging…';
+    fetch('/leads/' + _dashLeadId + '/log-call', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+      body: JSON.stringify({ outcome: outcome })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function() {
+      btn.innerHTML = '<i class="bi bi-telephone me-1"></i>Log &amp; Call';
+      _dashModal.hide();
+      window.location.href = 'tel:' + _dashMobile;
+    })
+    .catch(function() {
+      btn.innerHTML = '<i class="bi bi-telephone me-1"></i>Log &amp; Call';
+      _dashModal.hide();
+      window.location.href = 'tel:' + _dashMobile;
+    });
+  });
+
+  window.dashLogWa = function(leadId, mobile, vars) {
+    fetch('/leads/' + leadId + '/log-whatsapp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+      body: JSON.stringify({})
+    }).catch(function(){});
+    window.open(waUrl(mobile, vars));
+  };
+})();
+</script>
 
 <script>
 (function() {

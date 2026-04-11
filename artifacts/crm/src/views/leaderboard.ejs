@@ -1,18 +1,35 @@
+<%
+const presetLabel = activePreset === 'today' ? 'Today' : activePreset === 'week' ? 'This Week' : activePreset === 'month' ? 'This Month' : (fromDate === toDate ? fromDate : fromDate + ' → ' + toDate);
+%>
+
 <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
-  <div>
-    <p style="color:var(--text-secondary); font-size:.88rem; margin:0;">Based on actual logged activity — no manual entry</p>
-  </div>
-  <form method="GET" action="/leaderboard" class="d-flex align-items-center gap-2">
-    <label class="mb-0 fw-semibold" style="font-size:.88rem;">Date:</label>
-    <input type="date" name="date" value="<%= date %>" class="form-control form-control-sm" style="width:auto;" onchange="this.form.submit()">
-  </form>
+  <p style="color:var(--text-secondary); font-size:.88rem; margin:0;"><i class="bi bi-info-circle me-1"></i>Based on actual logged activity — no manual entry</p>
 </div>
 
 <div class="card mb-3">
-  <div class="card-header d-flex align-items-center justify-content-between">
-    <span><i class="bi bi-trophy-fill me-2" style="color:#f59e0b;"></i>Performance Ranking — <%= date %></span>
-    <small style="color:var(--text-muted);">Auto-refreshes on date change</small>
+  <div class="card-header">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+      <span><i class="bi bi-trophy-fill me-2" style="color:#f59e0b;"></i>Performance — <%= presetLabel %></span>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <a href="/leaderboard?preset=today" class="btn btn-sm <%= activePreset === 'today' ? 'btn-primary' : 'btn-outline-secondary' %>">Today</a>
+        <a href="/leaderboard?preset=week"  class="btn btn-sm <%= activePreset === 'week'  ? 'btn-primary' : 'btn-outline-secondary' %>">This Week</a>
+        <a href="/leaderboard?preset=month" class="btn btn-sm <%= activePreset === 'month' ? 'btn-primary' : 'btn-outline-secondary' %>">This Month</a>
+        <button class="btn btn-sm <%= activePreset === 'custom' ? 'btn-primary' : 'btn-outline-secondary' %>" type="button" onclick="toggleCustomRange()" id="customRangeBtn">Custom</button>
+      </div>
+    </div>
+
+    <div id="customRangePanel" style="display:<%= activePreset === 'custom' ? 'block' : 'none' %>; margin-top:.6rem;">
+      <form method="GET" action="/leaderboard" class="d-flex align-items-center gap-2 flex-wrap">
+        <input type="hidden" name="preset" value="custom">
+        <label class="mb-0 fw-semibold" style="font-size:.85rem;">From</label>
+        <input type="date" name="date_from" value="<%= fromDate %>" class="form-control form-control-sm" style="width:auto;">
+        <label class="mb-0 fw-semibold" style="font-size:.85rem;">To</label>
+        <input type="date" name="date_to" value="<%= toDate %>" class="form-control form-control-sm" style="width:auto;">
+        <button type="submit" class="btn btn-sm btn-primary">Apply</button>
+      </form>
+    </div>
   </div>
+
   <div class="table-responsive">
     <table class="table table-hover mb-0" style="font-size:.9rem;">
       <thead>
@@ -47,39 +64,19 @@
               <span class="badge ms-1" style="background:<%= s.role === 'manager' ? '#7c3aed' : '#4361ee' %>; font-size:.63rem;"><%= s.role %></span>
             </td>
             <td class="text-center" style="vertical-align:middle;">
-              <% if (s.calls > 0) { %>
-                <span class="fw-bold text-success fs-6"><%= s.calls %></span>
-              <% } else { %>
-                <span style="color:#cbd5e1;">—</span>
-              <% } %>
+              <% if (s.calls > 0) { %><span class="fw-bold text-success fs-6"><%= s.calls %></span><% } else { %><span style="color:#cbd5e1;">—</span><% } %>
             </td>
             <td class="text-center" style="vertical-align:middle;">
-              <% if (s.remarks > 0) { %>
-                <span class="fw-bold" style="color:#f59e0b;"><%= s.remarks %></span>
-              <% } else { %>
-                <span style="color:#cbd5e1;">—</span>
-              <% } %>
+              <% if (s.remarks > 0) { %><span class="fw-bold" style="color:#f59e0b;"><%= s.remarks %></span><% } else { %><span style="color:#cbd5e1;">—</span><% } %>
             </td>
             <td class="text-center" style="vertical-align:middle;">
-              <% if (s.followups > 0) { %>
-                <span class="fw-bold text-info"><%= s.followups %></span>
-              <% } else { %>
-                <span style="color:#cbd5e1;">—</span>
-              <% } %>
+              <% if (s.followups > 0) { %><span class="fw-bold text-info"><%= s.followups %></span><% } else { %><span style="color:#cbd5e1;">—</span><% } %>
             </td>
             <td class="text-center" style="vertical-align:middle;">
-              <% if (s.visits_planned > 0) { %>
-                <span class="fw-bold" style="color:#7c3aed;"><%= s.visits_planned %></span>
-              <% } else { %>
-                <span style="color:#cbd5e1;">—</span>
-              <% } %>
+              <% if (s.visits_planned > 0) { %><span class="fw-bold" style="color:#7c3aed;"><%= s.visits_planned %></span><% } else { %><span style="color:#cbd5e1;">—</span><% } %>
             </td>
             <td class="text-center" style="vertical-align:middle;">
-              <% if (s.visits_done > 0) { %>
-                <span class="fw-bold text-success"><%= s.visits_done %></span>
-              <% } else { %>
-                <span style="color:#cbd5e1;">—</span>
-              <% } %>
+              <% if (s.visits_done > 0) { %><span class="fw-bold text-success"><%= s.visits_done %></span><% } else { %><span style="color:#cbd5e1;">—</span><% } %>
             </td>
             <td class="text-center" style="vertical-align:middle;">
               <span class="badge <%= s.total > 0 ? 'bg-primary' : 'bg-secondary' %>" style="font-size:.85rem; min-width:32px;"><%= s.total %></span>
@@ -90,7 +87,7 @@
           <tr>
             <td colspan="8" class="text-center py-5" style="color:#94a3b8;">
               <i class="bi bi-inbox me-2 fs-4"></i>
-              <div class="mt-2">No activity recorded for <%= date %>.</div>
+              <div class="mt-2">No activity recorded for this period.</div>
               <small>Make calls, add remarks, or set follow-ups to see them here.</small>
             </td>
           </tr>
@@ -112,3 +109,10 @@
     All data is auto-logged — no manual entry possible.
   </div>
 </div>
+
+<script>
+function toggleCustomRange() {
+  var panel = document.getElementById('customRangePanel');
+  panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+}
+</script>
