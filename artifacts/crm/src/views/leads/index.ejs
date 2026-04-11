@@ -180,7 +180,9 @@ const currentPerPage = filters.per_page || '25';
                 <td><small><%= lead.source || '-' %></small></td>
                 <td><small><%= lead.assigned_name || '-' %></small></td>
                 <td>
-                  <span class="badge badge-status-<%= statusColorMap[lead.status] || 'secondary' %>"><%= lead.status %></span>
+                  <button class="badge badge-status-<%= statusColorMap[lead.status] || 'secondary' %> qs-btn" data-lead-id="<%= lead.id %>" data-current-status="<%= lead.status %>">
+                    <%= lead.status %> <i class="bi bi-chevron-down qs-chevron"></i>
+                  </button>
                 </td>
                 <td><small class="<%= isOverdue ? 'text-danger fw-semibold' : '' %>">
                   <% if (lead.next_followup_date) { %><%= String(lead.next_followup_date).slice(0,10) %><% if (isOverdue) { %> <i class="bi bi-exclamation-triangle-fill"></i><% } %><% } else { %><span style="color:#94a3b8;">-</span><% } %>
@@ -231,7 +233,9 @@ const currentPerPage = filters.per_page || '25';
                   <div class="lead-meta"><%= lead.assigned_name || 'Unassigned' %></div>
                 </div>
               </div>
-              <span class="badge badge-status-<%= statusColorMap[lead.status] || 'secondary' %>" style="font-size:.8rem;"><%= lead.status %></span>
+              <button class="badge badge-status-<%= statusColorMap[lead.status] || 'secondary' %> qs-btn" style="font-size:.8rem;" data-lead-id="<%= lead.id %>" data-current-status="<%= lead.status %>">
+                <%= lead.status %> <i class="bi bi-chevron-down qs-chevron"></i>
+              </button>
             </div>
             <% if (lead.last_remark) { %>
               <div style="font-size:.82rem; color:#94a3b8; margin-bottom:.4rem;" class="text-truncate"><%= lead.last_remark %></div>
@@ -485,7 +489,182 @@ document.getElementById('bulkForm').addEventListener('submit', function(e) {
 <% } %>
 </script>
 
+<!-- ── Quick Status Dropdown ─────────────────────────────────────────────── -->
+<div id="qsDropdown" class="qs-dropdown" style="display:none;" role="listbox">
+  <div class="qs-dropdown-header">Change Status</div>
+  <% if (typeof statuses !== 'undefined' && statuses) { statuses.forEach(s => { %>
+  <button class="qs-option badge-status-<%= s.color %>" data-status="<%= s.name %>">
+    <i class="bi bi-circle-fill qs-dot"></i>
+    <%= s.name %>
+  </button>
+  <% }); } %>
+</div>
+
+<script>
+(function() {
+  var dropdown = document.getElementById('qsDropdown');
+  var activeBtn = null;
+  var activeLeadId = null;
+
+  var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+  var csrfToken = csrfMeta ? csrfMeta.content : '';
+
+  var colorClassMap = <%- JSON.stringify(
+    (typeof statuses !== 'undefined' && statuses
+      ? statuses.reduce(function(acc, s) { acc[s.name] = s.color; return acc; }, {})
+      : {})
+  ) %>;
+
+  function openDropdown(btn) {
+    activeBtn = btn;
+    activeLeadId = btn.dataset.leadId;
+
+    // Mark current status option
+    dropdown.querySelectorAll('.qs-option').forEach(function(opt) {
+      opt.classList.toggle('qs-current', opt.dataset.status === btn.dataset.currentStatus);
+    });
+
+    // Position dropdown near the button
+    var rect = btn.getBoundingClientRect();
+    var scrollY = window.scrollY || window.pageYOffset;
+    var scrollX = window.scrollX || window.pageXOffset;
+
+    dropdown.style.display = 'block';
+    dropdown.style.top = (rect.bottom + scrollY + 4) + 'px';
+    dropdown.style.left = (rect.left + scrollX) + 'px';
+
+    // Ensure it doesn't go off right edge
+    setTimeout(function() {
+      var ddRect = dropdown.getBoundingClientRect();
+      if (ddRect.right > window.innerWidth - 8) {
+        dropdown.style.left = (window.innerWidth - ddRect.width - 8 + scrollX) + 'px';
+      }
+    }, 0);
+  }
+
+  function closeDropdown() {
+    dropdown.style.display = 'none';
+    activeBtn = null;
+    activeLeadId = null;
+  }
+
+  // Open dropdown on badge click
+  document.addEventListener('click', function(e) {
+    var btn = e.target.closest('.qs-btn');
+    if (btn) {
+      e.stopPropagation();
+      if (activeBtn === btn) { closeDropdown(); return; }
+      openDropdown(btn);
+      return;
+    }
+    if (!e.target.closest('#qsDropdown')) closeDropdown();
+  });
+
+  // Handle status option click
+  dropdown.addEventListener('click', function(e) {
+    var opt = e.target.closest('.qs-option');
+    if (!opt || !activeLeadId) return;
+
+    var newStatus = opt.dataset.status;
+    var btn = activeBtn;
+    closeDropdown();
+
+    // Optimistic UI update
+    var prevClass = null;
+    btn.classList.forEach(function(c) { if (c.startsWith('badge-status-')) prevClass = c; });
+    var prevText = btn.childNodes[0] ? btn.childNodes[0].textContent.trim() : btn.dataset.currentStatus;
+
+    if (prevClass) btn.classList.remove(prevClass);
+    var newColor = colorClassMap[newStatus] || 'secondary';
+    btn.classList.add('badge-status-' + newColor);
+    btn.childNodes[0].textContent = newStatus + ' ';
+    btn.dataset.currentStatus = newStatus;
+    btn.disabled = true;
+
+    fetch('/leads/' + activeLeadId + '/quick-status', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': csrfToken
+      },
+      body: JSON.stringify({ status: newStatus })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      btn.disabled = false;
+      if (!data.ok) {
+        // Revert on failure
+        if (prevClass) { btn.classList.remove('badge-status-' + newColor); btn.classList.add(prevClass); }
+        btn.childNodes[0].textContent = prevText + ' ';
+        btn.dataset.currentStatus = prevText;
+        alert('Failed: ' + (data.error || 'Unknown error'));
+      }
+    })
+    .catch(function() {
+      btn.disabled = false;
+      btn.childNodes[0].textContent = prevText + ' ';
+    });
+  });
+})();
+</script>
+
 <style>
+.qs-btn {
+  border: none;
+  cursor: pointer;
+  font-size: .75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  transition: opacity .1s;
+}
+.qs-btn:disabled { opacity: .6; cursor: wait; }
+.qs-chevron { font-size: .6em; opacity: .7; }
+
+.qs-dropdown {
+  position: absolute;
+  z-index: 9999;
+  background: var(--card-bg, #fff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.13);
+  min-width: 180px;
+  padding: 5px;
+  animation: qsFadeIn .12s ease;
+}
+@keyframes qsFadeIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.qs-dropdown-header {
+  font-size: .72rem;
+  font-weight: 600;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  padding: 4px 10px 6px;
+}
+.qs-option {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  text-align: left;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: none;
+  cursor: pointer;
+  font-size: .82rem;
+  font-weight: 600;
+  transition: opacity .12s, transform .1s;
+  margin-bottom: 2px;
+}
+.qs-option:last-child { margin-bottom: 0; }
+.qs-option:hover { opacity: .85; transform: translateX(2px); }
+.qs-option.qs-current { outline: 2px solid currentColor; outline-offset: -2px; }
+.qs-dot { font-size: .5em; }
+
 .bulk-action-bar {
   background: var(--card-bg);
   border: 2px solid var(--primary);

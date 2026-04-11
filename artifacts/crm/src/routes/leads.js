@@ -1003,6 +1003,45 @@ router.post('/:id/assign', requireAuth, async (req, res) => {
   res.redirect(`/leads/${leadId}`);
 });
 
+// ── Quick inline status change (JSON API, called from leads list) ─────────────
+router.post('/:id/quick-status', requireAuth, async (req, res) => {
+  const user = req.session.user;
+  const leadId = req.params.id;
+  const { status } = req.body;
+
+  if (!status) return res.status(400).json({ ok: false, error: 'Status required.' });
+
+  try {
+    const validStatus = await queryOne(
+      "SELECT name, color FROM lead_statuses WHERE name = ? AND status = 'active'",
+      [status]
+    );
+    if (!validStatus) return res.status(400).json({ ok: false, error: 'Invalid status.' });
+
+    const lead = await authorizedLead(leadId, user);
+    if (!lead) return res.status(lead === null ? 404 : 403).json({ ok: false, error: lead === null ? 'Lead not found.' : 'Access denied.' });
+
+    const prevStatus = lead.status;
+
+    if (user.role === 'staff') {
+      const track = await queryOne('SELECT id FROM lead_staff_tracks WHERE lead_id = ? AND staff_id = ?', [leadId, user.id]);
+      if (track) {
+        await execute('UPDATE lead_staff_tracks SET status = ?, first_actioned_at = COALESCE(first_actioned_at, NOW()), updated_at = NOW() WHERE id = ?', [status, track.id]);
+        await logTrackActivity(leadId, user.id, 'Status Changed', `"${prevStatus}" → "${status}"`);
+        await logActivity(leadId, user.id, 'Status Changed', `[${user.name}] "${prevStatus}" → "${status}"`);
+        return res.json({ ok: true, status, color: validStatus.color });
+      }
+    }
+
+    await execute('UPDATE leads SET status = ?, followup_notified = 0, updated_at = NOW() WHERE id = ?', [status, leadId]);
+    await logActivity(leadId, user.id, 'Status Changed', `"${prevStatus}" → "${status}"`);
+    res.json({ ok: true, status, color: validStatus.color });
+  } catch (err) {
+    console.error('Quick status error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to update status.' });
+  }
+});
+
 async function logActivity(leadId, userId, action, description) {
   try {
     await execute(
