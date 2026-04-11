@@ -497,17 +497,6 @@ router.post('/import/execute', requireAuth, async (req, res) => {
       [project_id]
     );
 
-    // DEBUG — temporary, remove after confirmed working
-    console.log('[IMPORT DEBUG] project_id:', project_id);
-    console.log('[IMPORT DEBUG] customFields:', JSON.stringify(customFields));
-    customFields.forEach(cf => {
-      console.log(`[IMPORT DEBUG] cf_${cf.id} =>`, body['cf_' + cf.id], '| fixed:', body['cf_fixed_' + cf.id]);
-    });
-    if (rows.length > 0) {
-      console.log('[IMPORT DEBUG] row[0] keys:', Object.keys(rows[0]));
-      console.log('[IMPORT DEBUG] row[0]:', JSON.stringify(rows[0]));
-    }
-
     let imported = 0;
     let skipped = 0;
     const errors = [];
@@ -574,9 +563,6 @@ router.post('/import/execute', requireAuth, async (req, res) => {
           } else if (colChoice && colChoice !== '__skip__') {
             cfValue = get(colChoice);
           }
-
-          // DEBUG
-          if (i === 0) console.log(`[IMPORT DEBUG] cf id=${cf.id} colChoice="${colChoice}" cfValue="${cfValue}"`);
 
           if (cfValue) {
             await execute(

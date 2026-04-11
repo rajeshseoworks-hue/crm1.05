@@ -438,15 +438,16 @@ const projectColors = ['#4361ee','#7c3aed','#059669','#ea580c','#db2777','#0d948
   .project-fu-mobile:last-child { border-bottom: none; }
 
   @media (max-width: 576px) {
-    .project-stats-grid { grid-template-columns: repeat(3, 1fr); gap: .35rem; }
-    .project-stat-chip { padding: .4rem; gap: .35rem; }
-    .project-stat-icon { width: 30px; height: 30px; font-size: .8rem; border-radius: 7px; }
-    .project-stat-value { font-size: .95rem; }
-    .project-stat-label { font-size: .68rem; }
+    /* 2-column grid on mobile so each chip is big enough to read and tap */
+    .project-stats-grid { grid-template-columns: repeat(2, 1fr); gap: .5rem; }
+    .project-stat-chip { padding: .6rem .65rem; gap: .5rem; min-height: 52px; }
+    .project-stat-icon { width: 36px; height: 36px; font-size: 1rem; border-radius: 8px; }
+    .project-stat-value { font-size: 1.2rem; }
+    .project-stat-label { font-size: .75rem; }
     .project-card-body { padding: .75rem; }
-    .project-card-header { padding: .7rem .75rem; }
-    .project-icon { width: 34px; height: 34px; font-size: 1rem; }
-    .project-title { font-size: .98rem; }
+    .project-card-header { padding: .75rem; }
+    .project-icon { width: 36px; height: 36px; font-size: 1.1rem; }
+    .project-title { font-size: 1rem; }
     .customize-toggles { gap: .3rem; }
     .customize-toggle-item { font-size: .78rem; padding: .3rem .5rem; }
   }

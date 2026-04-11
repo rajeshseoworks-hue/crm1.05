@@ -3,7 +3,7 @@
   <span class="text-muted" style="font-size:.9rem;">Step 2 of 2 &mdash; Map Your File Columns</span>
 </div>
 
-<form action="/leads/import/execute?_csrf=<%= csrfToken %>" method="POST" id="mapForm">
+<form action="/leads/import/execute?_csrf=<%= csrfToken %>" method="POST" id="mapForm" autocomplete="off">
   <input type="hidden" name="project_id"  value="<%= project_id %>">
   <input type="hidden" name="source"      value="<%= source %>">
   <input type="hidden" name="status"      value="<%= status || '' %>">
