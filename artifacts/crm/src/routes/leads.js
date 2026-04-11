@@ -315,14 +315,25 @@ router.get('/import/sample', requireAuth, (req, res) => {
 
 // ── Helper: read rows from uploaded file ──────────────────────────────────────
 function readFileRows(filePath, ext) {
+  let rows;
   if (ext === '.csv') {
     const content = fs.readFileSync(filePath, 'utf-8');
-    return parse(content, { columns: true, skip_empty_lines: true, trim: true, relax_column_count: true, bom: true });
+    rows = parse(content, { columns: true, skip_empty_lines: true, trim: true, relax_column_count: true, bom: true });
   } else {
     const workbook = XLSX.readFile(filePath);
     const sheetName = workbook.SheetNames[0];
-    return XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' });
+    rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' });
   }
+  // Normalise column headers: trim whitespace and collapse internal spaces.
+  // This prevents invisible-character mismatches between the preview step and
+  // the execute step (e.g. "Buying Purpose " ≠ "Buying Purpose").
+  return rows.map(row => {
+    const clean = {};
+    Object.keys(row).forEach(k => {
+      clean[k.trim().replace(/\s+/g, ' ')] = row[k];
+    });
+    return clean;
+  });
 }
 
 // ── Helper: auto-match a CSV header to known aliases ─────────────────────────
@@ -491,7 +502,29 @@ router.post('/import/execute', requireAuth, async (req, res) => {
 
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
-      const get = col => (col && col !== '__skip__' && row[col] !== undefined) ? String(row[col] || '').trim() : null;
+
+      // Build case-insensitive key index once per row so lookups always work
+      // regardless of whether the CSV/Excel header is uppercase, titlecase, etc.
+      const rowKeys = Object.keys(row);
+      const keyIndex = {};
+      rowKeys.forEach(k => { keyIndex[k.toLowerCase().trim().replace(/\s+/g, ' ')] = k; });
+
+      const get = col => {
+        if (!col || col === '__skip__') return null;
+        // 1. Exact match (fastest)
+        if (row[col] !== undefined) {
+          const v = String(row[col]).trim();
+          return v === '' ? null : v;
+        }
+        // 2. Case-insensitive / whitespace-normalised match
+        const normCol = col.toLowerCase().trim().replace(/\s+/g, ' ');
+        const actualKey = keyIndex[normCol];
+        if (actualKey !== undefined) {
+          const v = String(row[actualKey]).trim();
+          return v === '' ? null : v;
+        }
+        return null;
+      };
 
       const fullName = get(map.full_name);
       let mobile = (get(map.mobile) || '').replace(/[^0-9+]/g, '');
