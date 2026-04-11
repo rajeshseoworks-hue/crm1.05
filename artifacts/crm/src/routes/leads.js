@@ -1033,7 +1033,7 @@ router.post('/:id/quick-status', requireAuth, async (req, res) => {
       }
     }
 
-    await execute('UPDATE leads SET status = ?, followup_notified = 0, updated_at = NOW() WHERE id = ?', [status, leadId]);
+    await execute('UPDATE leads SET status = ?, followup_notified = false, updated_at = NOW() WHERE id = ?', [status, leadId]);
     await logActivity(leadId, user.id, 'Status Changed', `"${prevStatus}" → "${status}"`);
     res.json({ ok: true, status, color: validStatus.color });
   } catch (err) {
