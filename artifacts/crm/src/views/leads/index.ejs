@@ -567,6 +567,7 @@ document.getElementById('bulkForm').addEventListener('submit', function(e) {
 
     var newStatus = opt.dataset.status;
     var btn = activeBtn;
+    var leadId = activeLeadId;
     closeDropdown();
 
     // Optimistic UI update
@@ -581,7 +582,7 @@ document.getElementById('bulkForm').addEventListener('submit', function(e) {
     btn.dataset.currentStatus = newStatus;
     btn.disabled = true;
 
-    fetch('/leads/' + activeLeadId + '/quick-status', {
+    fetch('/leads/' + leadId + '/quick-status', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
