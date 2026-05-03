@@ -59,10 +59,10 @@ title = "v1.0.3 Hostinger Install Guide"
 id = "QIJpzf9sd58qkIj9HWr0f"
 uri = "file://artifacts/crm/public/LeadsLMS-v1.0.4.zip"
 type = "unspecified"
-title = "LeadsLMS v1.0.4 (Simplified Team Performance + Leaderboard)"
+title = "LeadsLMS v1.0.4 (rebuilt with Hostinger-specific install guide)"
 
 [[outputs]]
 id = "FY8r3PvYvM1B0HnXcy3Bx"
 uri = "file://artifacts/crm/INSTALL_v1.0.4_HOSTINGER.md"
 type = "text"
-title = "v1.0.4 Hostinger Install Guide"
+title = "v1.0.4 Hostinger Install Guide (matched to your file manager)"
