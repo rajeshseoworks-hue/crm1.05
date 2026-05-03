@@ -66,3 +66,15 @@ id = "FY8r3PvYvM1B0HnXcy3Bx"
 uri = "file://artifacts/crm/INSTALL_v1.0.4_HOSTINGER.md"
 type = "text"
 title = "v1.0.4 Hostinger Install Guide (matched to your file manager)"
+
+[[outputs]]
+id = "5bNfT1TM0awTOC9bINoMW"
+uri = "file://artifacts/crm/public/LeadsLMS-v1.0.5.zip"
+type = "unspecified"
+title = "LeadsLMS v1.0.5 — Login Persistence Fix"
+
+[[outputs]]
+id = "vYoLFraPTwzyNxYw6-F6g"
+uri = "file://artifacts/crm/INSTALL_v1.0.5_HOSTINGER.md"
+type = "text"
+title = "INSTALL v1.0.5 — Hostinger Upload Guide"

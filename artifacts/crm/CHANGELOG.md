@@ -4,6 +4,29 @@ All notable changes to LeadsLMS are listed here. The latest version is at the to
 
 ---
 
+## v1.0.5 — 2026-05-03
+
+**"Remember me" actually works now. Login lasts until you log out or change your password.**
+
+### The bug
+Even with **Remember me for 30 days** ticked, users were getting kicked out within hours.
+
+### Root cause
+The app stored login sessions in the server's **memory** (the default for express-session). Every time the Hostinger Node app restarted — which happens automatically on idle timeouts, redeploys, and memory cycling — the entire session list was wiped. Your browser's "Remember me" cookie was still valid, but the server no longer recognised it, so it treated you as a stranger and sent you back to login.
+
+### Fix
+- **Persistent file-based session store.** Sessions are now saved to disk in `tmp/sessions/`. They survive every Node restart on Hostinger.
+- **Rolling expiry.** The 30-day clock now refreshes on every request, so an active user effectively never gets logged out.
+- **30 days for everyone.** Whether you tick "Remember me" or not, your session lasts 30 days. The checkbox is kept for clarity but no longer changes behaviour.
+- **Password-change auto-logout.** When an admin or the user themselves changes a password, every active session for that user is killed on the next request — anywhere, on any device. No need to log everyone out manually.
+
+### Upgrade notes
+- This release adds **one new dependency**: `session-file-store`. The install guide tells you exactly when to run `npm install`.
+- A new folder `tmp/sessions/` will be auto-created the first time the app starts. Do not delete it while the app is running — that would log everyone out.
+- No database changes. No `.env` changes.
+
+---
+
 ## v1.0.4 — 2026-05-03
 
 **Simplified Team Performance + new Leaderboard scoring.**

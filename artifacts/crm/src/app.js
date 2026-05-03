@@ -110,16 +110,38 @@ const sessionSecret = process.env.SESSION_SECRET || 'fallback-secret-change-me';
 const useSecureCookies = process.env.NODE_ENV === 'production' &&
   !!(process.env.APP_URL && process.env.APP_URL.startsWith('https'));
 
+// v1.0.5 — Persistent session store on disk.
+// MemoryStore (default) wipes all sessions on every Node restart, so users were
+// kicked out long before their cookie expired. Storing sessions as files in
+// `tmp/sessions/` survives Hostinger's frequent process restarts and is safe on
+// both MySQL (prod) and PostgreSQL (dev) — no schema needed.
+const FileStore = require('session-file-store')(session);
+const fs = require('fs');
+const SESSIONS_DIR = require('path').join(__dirname, '..', 'tmp', 'sessions');
+try { fs.mkdirSync(SESSIONS_DIR, { recursive: true }); } catch (_) {}
+
+const sessionStore = new FileStore({
+  path: SESSIONS_DIR,
+  ttl: 30 * 24 * 60 * 60,           // 30 days, in seconds
+  retries: 5,
+  reapInterval: 60 * 60,            // clean up expired files hourly
+  reapAsync: true,
+  fallbackSessionFn: () => ({ cookie: { maxAge: 30 * 24 * 60 * 60 * 1000 } }),
+  logFn: () => {},                  // silence non-critical noise
+});
+
 app.set('trust proxy', 1);
 app.use(session({
   name: 'sid',
   secret: sessionSecret,
+  store: sessionStore,
   resave: false,
   saveUninitialized: false,
+  rolling: true,                    // refresh expiry on every request
   cookie: {
     secure: useSecureCookies,
     httpOnly: true,
-    maxAge: 8 * 60 * 60 * 1000,
+    maxAge: 30 * 24 * 60 * 60 * 1000, // default 30 days; login may shorten it
     sameSite: 'lax',
     path: '/',
   }
@@ -137,6 +159,26 @@ app.use((req, res, next) => {
 });
 
 app.use('/auth', authRoutes);
+
+// v1.0.5 — Validate the session against the current password hash.
+// If the user changes their password, all old sessions are invalidated automatically.
+// Cached for 60s per session to avoid hitting the DB on every request.
+const { queryOne: _qo } = require('./db/connection');
+app.use(async (req, res, next) => {
+  // Belt-and-braces: never run the redirect-on-mismatch on auth paths themselves.
+  if (req.path.startsWith('/auth/')) return next();
+  if (!req.session.user || !req.session.user.pw_fp) return next();
+  const last = req.session._pwCheckedAt || 0;
+  if (Date.now() - last < 60 * 1000) return next();
+  try {
+    const u = await _qo("SELECT password_hash, status FROM users WHERE id = ?", [req.session.user.id]);
+    if (!u || u.status !== 'active' || !u.password_hash || u.password_hash.slice(-12) !== req.session.user.pw_fp) {
+      return req.session.destroy(() => res.redirect('/auth/login'));
+    }
+    req.session._pwCheckedAt = Date.now();
+  } catch (_) { /* DB hiccup — let the request through, re-check next time */ }
+  next();
+});
 
 app.use((req, res, next) => {
   const publicPaths = ['/auth/login', '/auth/logout', '/'];

@@ -24,8 +24,11 @@ router.get('/login', csrfProtection, (req, res) => {
   res.render('auth/login', { title: 'Login', csrfToken: req.csrfToken() });
 });
 
+// v1.0.5 — both branches now use 30 days. Combined with `rolling: true` on the
+// session middleware, the cookie expiry refreshes on every request, so an
+// active user effectively stays logged in until they log out or change password.
 const REMEMBER_ME_AGE = 30 * 24 * 60 * 60 * 1000;
-const DEFAULT_SESSION_AGE = 8 * 60 * 60 * 1000;
+const DEFAULT_SESSION_AGE = 30 * 24 * 60 * 60 * 1000;
 
 router.post('/login', loginLimiter, csrfProtection, async (req, res) => {
   const { email, password, remember } = req.body;
@@ -57,7 +60,11 @@ router.post('/login', loginLimiter, csrfProtection, async (req, res) => {
       role: user.role,
       project_id: user.project_id,
       project_ids: project_ids,
-      manager_id: user.manager_id
+      manager_id: user.manager_id,
+      // v1.0.5 — auto-invalidate session if the user's password is changed.
+      // The middleware compares this to the current password_hash on every
+      // request and destroys the session on mismatch.
+      pw_fp: user.password_hash ? user.password_hash.slice(-12) : null,
     };
     req.flash('success', `Welcome back, ${user.name}!`);
     res.redirect('/dashboard');
