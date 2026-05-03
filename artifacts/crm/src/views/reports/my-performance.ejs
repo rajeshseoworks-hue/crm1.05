@@ -5,48 +5,35 @@
   <small style="color:#94a3b8;">(<%= dateFrom %> to <%= dateTo %>)</small>
 </div>
 
-<%
-const badgeBgMap = {
-  'new': { bg: '#dbeafe', color: '#1d4ed8', icon: 'bi-person-plus-fill' },
-  'contacted': { bg: '#fef3c7', color: '#b45309', icon: 'bi-telephone-fill' },
-  'interested': { bg: '#d1fae5', color: '#047857', icon: 'bi-hand-thumbs-up-fill' },
-  'not-interested': { bg: '#fce7f3', color: '#be185d', icon: 'bi-hand-thumbs-down-fill' },
-  'hot': { bg: '#fed7aa', color: '#ea580c', icon: 'bi-fire' },
-  'visit-planned': { bg: '#e0e7ff', color: '#4338ca', icon: 'bi-geo-alt-fill' },
-  'visit-done': { bg: '#ccfbf1', color: '#0f766e', icon: 'bi-check-circle-fill' },
-  'booked': { bg: '#d1fae5', color: '#065f46', icon: 'bi-trophy-fill' },
-  'secondary': { bg: '#f1f5f9', color: '#475569', icon: 'bi-tag-fill' },
-};
-%>
-
 <div class="row g-2 g-md-3">
-  <div class="col-6 col-md-4 col-lg-3">
+  <div class="col-6 col-md-4 col-lg">
     <div class="stat-card">
       <div class="stat-icon" style="background:#dbeafe;color:#2563eb;"><i class="bi bi-person-plus-fill"></i></div>
-      <div><div class="stat-value"><%= metrics.freshAssigned || 0 %></div><div class="stat-label">Fresh Leads Assigned</div></div>
+      <div><div class="stat-value"><%= metrics.freshAssigned %></div><div class="stat-label">Fresh Leads Assigned</div></div>
     </div>
   </div>
-  <div class="col-6 col-md-4 col-lg-3">
+  <div class="col-6 col-md-4 col-lg">
     <div class="stat-card">
-      <div class="stat-icon" style="background:#f3e8ff;color:#7c3aed;"><i class="bi bi-telephone-forward-fill"></i></div>
-      <div><div class="stat-value"><%= metrics.freshActedOn || 0 %></div><div class="stat-label">Fresh Leads Called</div></div>
+      <div class="stat-icon" style="background:#d1fae5;color:#059669;"><i class="bi bi-telephone-fill"></i></div>
+      <div><div class="stat-value"><%= metrics.callsCount %></div><div class="stat-label">Calls</div></div>
     </div>
   </div>
-  <div class="col-6 col-md-4 col-lg-3">
+  <div class="col-6 col-md-4 col-lg">
     <div class="stat-card">
-      <div class="stat-icon" style="background:#fed7aa;color:#ea580c;"><i class="bi bi-arrow-repeat"></i></div>
-      <div><div class="stat-value"><%= metrics.oldFollowups || 0 %></div><div class="stat-label">Old Follow-ups Done</div></div>
+      <div class="stat-icon" style="background:#cffafe;color:#0891b2;"><i class="bi bi-calendar-check-fill"></i></div>
+      <div><div class="stat-value"><%= metrics.followupsCount %></div><div class="stat-label">Follow-ups</div></div>
     </div>
   </div>
-
-  <% if (typeof statuses !== 'undefined' && statuses) { statuses.forEach(s => {
-    const cm = badgeBgMap[s.color] || badgeBgMap['secondary'];
-  %>
-  <div class="col-6 col-md-4 col-lg-3">
+  <div class="col-6 col-md-4 col-lg">
     <div class="stat-card">
-      <div class="stat-icon" style="background:<%= cm.bg %>;color:<%= cm.color %>;"><i class="bi <%= cm.icon %>"></i></div>
-      <div><div class="stat-value"><%= (metrics.statusCounts && metrics.statusCounts[s.name]) || 0 %></div><div class="stat-label"><%= s.name %></div></div>
+      <div class="stat-icon" style="background:#fef3c7;color:#d97706;"><i class="bi bi-hand-thumbs-up-fill"></i></div>
+      <div><div class="stat-value"><%= metrics.interestedCount %></div><div class="stat-label">Interested</div></div>
     </div>
   </div>
-  <% }); } %>
+  <div class="col-6 col-md-4 col-lg">
+    <div class="stat-card">
+      <div class="stat-icon" style="background:#d1fae5;color:#047857;"><i class="bi bi-check-circle-fill"></i></div>
+      <div><div class="stat-value"><%= metrics.visitsDoneCount %></div><div class="stat-label">Visits Done</div></div>
+    </div>
+  </div>
 </div>

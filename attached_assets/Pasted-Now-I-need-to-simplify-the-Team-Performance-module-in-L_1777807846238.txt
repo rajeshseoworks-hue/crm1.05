@@ -1,0 +1,220 @@
+Now I need to simplify the “Team Performance” module in LeadsLMS CRM.
+
+IMPORTANT:
+- CRM is live, do not break data.
+- Do not delete old data, only change how it is calculated and displayed.
+- Keep backend flexible but UI simple.
+- Remove unnecessary complexity.
+- Focus only on actionable metrics for sales.
+
+CURRENT PROBLEM:
+Team performance dashboard is too complex and confusing:
+- Too many columns (NR, Not Interested, Planned, etc.)
+- Hard to understand real productivity
+- Sales decision making slow ho jata hai
+
+GOAL:
+Make it VERY SIMPLE, CLEAR, and ACTION-BASED.
+
+----------------------------------------
+UPDATE 1: SIMPLIFIED TEAM SUMMARY
+----------------------------------------
+
+Remove all unnecessary columns.
+
+KEEP ONLY THESE METRICS:
+
+1. Fresh Leads Assigned
+   → Count of new leads assigned to staff in selected date range
+
+2. Total Calls Done
+   → Count of how many times call is logged
+   → This should be based on actual activity (call log / remark type / action)
+   → Not based on lead status
+
+3. Total Follow-ups Done
+   → Count of follow-up actions (date updates / follow-up entries)
+
+4. Interested Leads
+   → Count of leads marked as Interested
+
+5. Visits Done
+   → Count of completed visits (NOT planned visits)
+
+REMOVE:
+- NR-SO-NP-BUSY
+- Not Interested
+- Visit Planned
+- Old Follow-ups
+- Booked (for now)
+- Any confusing metrics
+
+UI should look clean:
+STAFF | FRESH | CALLS | FOLLOW-UPS | INTERESTED | VISITS DONE
+
+----------------------------------------
+UPDATE 2: DEFINE ACTIVITY LOGIC PROPERLY
+----------------------------------------
+
+Very important: define clearly how counts are calculated.
+
+CALL COUNT:
+- Every time staff logs a call OR adds a remark marked as call → count +1
+- Even if same lead is called multiple times → count all
+- Old or new lead does not matter
+
+FOLLOW-UP COUNT:
+- Every time follow-up date is updated OR follow-up action logged → count +1
+
+INTERESTED:
+- Count distinct leads where status changed to Interested
+
+VISITS DONE:
+- Count only when visit is marked as completed
+- Ignore visit planned
+
+FRESH LEADS:
+- Count leads assigned during selected time range
+
+----------------------------------------
+UPDATE 3: SIMPLIFY LEADERBOARD (VERY IMPORTANT)
+----------------------------------------
+
+Current leaderboard is confusing. Make it performance-driven.
+
+KEEP ONLY:
+
+- Calls
+- Visits Done
+- Score
+
+REMOVE:
+- Remarks
+- Follow-ups
+- Visit Planned
+
+NEW SCORING SYSTEM:
+
+Call = 1 point
+Visit Done = 10 points
+
+Formula:
+Score = (Total Calls * 1) + (Visits Done * 10)
+
+Example:
+20 calls + 3 visits = 20 + 30 = 50 score
+
+Sort leaderboard by highest score.
+
+----------------------------------------
+UPDATE 4: UI SIMPLIFICATION
+----------------------------------------
+
+1. Remove clutter
+2. Show only important metrics
+3. Keep table compact
+4. Make it readable on mobile also
+
+Leaderboard UI:
+
+# | Staff | Calls | Visits | Score
+
+Highlight:
+- Top 3 with badge (🥇🥈🥉 optional)
+- Color coding:
+  - Calls → blue
+  - Visits → green
+  - Score → bold highlight
+
+----------------------------------------
+UPDATE 5: DATE FILTER BEHAVIOR
+----------------------------------------
+
+All calculations must respect selected filter:
+
+- Today
+- This Week
+- This Month
+- Custom Range
+
+IMPORTANT:
+- Data must be calculated based on activity timestamp
+- Not lead creation date
+
+----------------------------------------
+UPDATE 6: BACKEND CHANGES
+----------------------------------------
+
+1. Update queries for:
+   - calls count
+   - follow-up count
+   - interested count
+   - visits done count
+
+2. Use activity logs table if exists
+   OR
+   use remarks + status change + follow-up updates
+
+3. Do NOT create duplicate data
+4. No destructive DB change
+
+----------------------------------------
+UPDATE 7: VERSIONING
+----------------------------------------
+
+Set version:
+v1.0.4
+
+Update:
+- src/version.js
+- CHANGELOG.md
+
+----------------------------------------
+FINAL OUTPUT REQUIRED
+----------------------------------------
+
+After implementation, provide:
+
+1. Files modified
+2. Queries changed
+3. Any new fields (if added)
+4. How calls are detected (logic explanation)
+5. How visits done are detected
+6. Any assumptions made
+7. Hostinger upload steps
+8. Rollback steps
+
+----------------------------------------
+TESTING CHECKLIST
+----------------------------------------
+
+Test 1:
+- Staff logs 5 calls → Calls = 5
+
+Test 2:
+- Same lead called 3 times → Calls = 3 (not 1)
+
+Test 3:
+- Mark 2 leads Interested → Interested = 2
+
+Test 4:
+- Mark 1 visit completed → Visits Done = 1
+
+Test 5:
+- Score calculation:
+  Calls = 10, Visits = 2 → Score = 30
+
+Test 6:
+- Change date filter → numbers update correctly
+
+----------------------------------------
+MOST IMPORTANT:
+----------------------------------------
+
+Keep it SIMPLE.
+This dashboard should help me judge:
+👉 Kaun kaam kar raha hai
+👉 Kaun sirf leads hold kar raha hai
+
+No unnecessary metrics.
+Only action-based performance.

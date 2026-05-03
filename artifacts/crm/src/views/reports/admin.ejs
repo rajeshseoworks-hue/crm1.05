@@ -50,32 +50,36 @@
   <div class="card-header">Staff Performance: <%= selectedStaff.name %> (<%= dateFrom %> to <%= dateTo %>)</div>
   <div class="card-body">
     <div class="row g-2 g-md-3">
-      <div class="col-4 col-md-3">
+      <div class="col-6 col-md-4 col-lg">
         <div class="stat-card" style="flex-direction:column;text-align:center;gap:.25rem;padding:.75rem;">
-          <div class="stat-value" style="font-size:1.3rem;"><%= selectedStaffMetrics.freshAssigned || 0 %></div>
+          <div class="stat-value" style="font-size:1.3rem;"><%= selectedStaffMetrics.freshAssigned %></div>
           <div class="stat-label">Fresh Assigned</div>
         </div>
       </div>
-      <div class="col-4 col-md-3">
+      <div class="col-6 col-md-4 col-lg">
         <div class="stat-card" style="flex-direction:column;text-align:center;gap:.25rem;padding:.75rem;">
-          <div class="stat-value" style="font-size:1.3rem;"><%= selectedStaffMetrics.freshActedOn || 0 %></div>
-          <div class="stat-label">Acted On</div>
+          <div class="stat-value text-success" style="font-size:1.3rem;"><%= selectedStaffMetrics.callsCount %></div>
+          <div class="stat-label">Calls</div>
         </div>
       </div>
-      <div class="col-4 col-md-3">
+      <div class="col-6 col-md-4 col-lg">
         <div class="stat-card" style="flex-direction:column;text-align:center;gap:.25rem;padding:.75rem;">
-          <div class="stat-value" style="font-size:1.3rem;"><%= selectedStaffMetrics.oldFollowups || 0 %></div>
+          <div class="stat-value text-info" style="font-size:1.3rem;"><%= selectedStaffMetrics.followupsCount %></div>
           <div class="stat-label">Follow-ups</div>
         </div>
       </div>
-      <% if (typeof statuses !== 'undefined' && statuses) { statuses.forEach(s => { %>
-      <div class="col-4 col-md-3">
+      <div class="col-6 col-md-4 col-lg">
         <div class="stat-card" style="flex-direction:column;text-align:center;gap:.25rem;padding:.75rem;">
-          <div class="stat-value" style="font-size:1.3rem;"><%= (selectedStaffMetrics.statusCounts && selectedStaffMetrics.statusCounts[s.name]) || 0 %></div>
-          <div class="stat-label"><%= s.name %></div>
+          <div class="stat-value" style="font-size:1.3rem;color:#f59e0b;"><%= selectedStaffMetrics.interestedCount %></div>
+          <div class="stat-label">Interested</div>
         </div>
       </div>
-      <% }); } %>
+      <div class="col-6 col-md-4 col-lg">
+        <div class="stat-card" style="flex-direction:column;text-align:center;gap:.25rem;padding:.75rem;">
+          <div class="stat-value text-success" style="font-size:1.3rem;"><%= selectedStaffMetrics.visitsDoneCount %></div>
+          <div class="stat-label">Visits Done</div>
+        </div>
+      </div>
     </div>
   </div>
 </div>

@@ -4,6 +4,68 @@ All notable changes to LeadsLMS are listed here. The latest version is at the to
 
 ---
 
+## v1.0.4 — 2026-05-03
+
+**Simplified Team Performance + new Leaderboard scoring.**
+
+Sales decisions are now action-driven. Removed clutter, kept only metrics that show real productivity.
+
+### Changed — Team Performance (`/reports/team`)
+Columns reduced to 5:
+- **Fresh** — leads assigned to staff in selected date range (lead created_at)
+- **Calls** — every entry in `lead_call_logs` (repeats count)
+- **Follow-ups** — every `Follow-up Set` activity (repeats count)
+- **Interested** — distinct leads moved into an Interested status by this staff
+- **Visits Done** — completed visits only (`Visit Done` activity); planned visits excluded
+
+Removed: NR/SO/NP/Busy, Not Interested, Visit Planned, Old Follow-ups, status-by-status breakdown columns, Acted On.
+
+### Changed — Leaderboard (`/leaderboard`)
+Columns reduced to 3 metric columns:
+- **Calls** (blue)
+- **Visits Done** (green)
+- **Score** (highlighted badge)
+
+**New scoring formula:**
+```
+Score = (Calls × 1) + (Visits Done × 10)
+```
+Sorted by highest score. Top 3 get 🥇🥈🥉 badges.
+
+Removed columns: Remarks, Follow-ups, Visits Planned.
+
+### Changed — My Performance (`/reports/my-performance`)
+Same 5 simplified metrics as Team Performance.
+
+### Changed — Admin Reports (`/reports/admin`)
+"Staff Performance" detail card now shows the same 5 simplified metrics. Project-wise summary (with status breakdown) is unchanged.
+
+### Backend
+- `getStaffMetrics()` in `src/routes/reports.js` rewritten — single function, 5 metrics, all activity-timestamp based
+- `src/routes/leaderboard.js` rewritten — only two SQL queries (calls + Visit Done), score computed in JS
+- **No schema changes**, **no destructive DB operations**, **no new tables**, **no data migration required**
+
+### How counts are detected
+| Metric | Source |
+|---|---|
+| Fresh | `leads.assigned_to = staff` AND `DATE(leads.created_at) BETWEEN from AND to` |
+| Calls | `lead_call_logs` rows where `user_id = staff` in date range |
+| Follow-ups | `lead_activity_logs` where `action='Follow-up Set'` |
+| Interested | distinct `lead_id` in `lead_activity_logs` where `action='Status Changed'` AND `description LIKE '% → "Interested%'` |
+| Visits Done | `lead_activity_logs` where `action='Visit Done'` |
+
+### Files Modified
+- `src/routes/reports.js`
+- `src/routes/leaderboard.js`
+- `src/views/reports/team.ejs`
+- `src/views/reports/my-performance.ejs`
+- `src/views/reports/admin.ejs`
+- `src/views/leaderboard.ejs`
+- `src/version.js`
+- `CHANGELOG.md`
+
+---
+
 ## v1.0.3 — 2026-05-03
 
 **Import duplicate control + Facebook Lead Ads (real Meta protocol) + Meta Conversions API.**

@@ -25,39 +25,62 @@ async function getActiveStatuses() {
   return query("SELECT name, color FROM lead_statuses WHERE status = 'active' ORDER BY sort_order, id");
 }
 
-async function getStaffMetrics(staffId, dateFrom, dateTo, statuses) {
-  const base = {
-    freshAssigned: 0,
-    freshActedOn: 0,
-    oldFollowups: 0,
-    statusCounts: {},
-  };
-
-  const [freshAssigned, freshActedOn, oldFollowups] = await Promise.all([
-    query(`SELECT COUNT(*) as cnt FROM leads WHERE assigned_to=? AND DATE(created_at) BETWEEN ? AND ?`, [staffId, dateFrom, dateTo]),
-    query(`SELECT COUNT(*) as cnt FROM leads WHERE assigned_to=? AND DATE(updated_at) BETWEEN ? AND ? AND DATE(created_at) BETWEEN ? AND ?`, [staffId, dateFrom, dateTo, dateFrom, dateTo]),
-    query(`SELECT COUNT(DISTINCT lead_id) as cnt FROM lead_activity_logs WHERE user_id=? AND DATE(created_at) BETWEEN ? AND ? AND action IN ('Remark Added','Follow-up Set','Status Changed')`, [staffId, dateFrom, dateTo]),
+// v1.0.4 — Simplified Team Performance metrics.
+// All counts are activity-timestamp based, not lead creation date.
+//   freshAssigned    : leads assigned to this staff in range (lead created_at)
+//   callsCount       : total call log entries (every call counts, repeats too)
+//   followupsCount   : every Follow-up Set activity (repeats count)
+//   interestedCount  : distinct leads whose status was changed TO an "Interested"
+//                      status by this staff in range (excludes "Not Interested")
+//   visitsDoneCount  : Visit Done activity entries (planned visits NOT counted)
+async function getStaffMetrics(staffId, dateFrom, dateTo) {
+  const [fresh, calls, followups, interested, visitsDone] = await Promise.all([
+    query(
+      `SELECT COUNT(*) as cnt FROM leads
+       WHERE assigned_to=? AND DATE(created_at) BETWEEN ? AND ?`,
+      [staffId, dateFrom, dateTo]
+    ),
+    query(
+      `SELECT COUNT(*) as cnt FROM lead_call_logs
+       WHERE user_id=? AND DATE(created_at) BETWEEN ? AND ?`,
+      [staffId, dateFrom, dateTo]
+    ),
+    query(
+      `SELECT COUNT(*) as cnt FROM lead_activity_logs
+       WHERE user_id=? AND action='Follow-up Set'
+         AND DATE(created_at) BETWEEN ? AND ?`,
+      [staffId, dateFrom, dateTo]
+    ),
+    query(
+      `SELECT COUNT(DISTINCT lead_id) as cnt FROM lead_activity_logs
+       WHERE user_id=? AND action='Status Changed'
+         AND DATE(created_at) BETWEEN ? AND ?
+         AND LOWER(description) LIKE '%\u2192 "interested%'`,
+      [staffId, dateFrom, dateTo]
+    ),
+    query(
+      `SELECT COUNT(*) as cnt FROM lead_activity_logs
+       WHERE user_id=? AND action='Visit Done'
+         AND DATE(created_at) BETWEEN ? AND ?`,
+      [staffId, dateFrom, dateTo]
+    ),
   ]);
 
-  base.freshAssigned = freshAssigned[0].cnt;
-  base.freshActedOn = freshActedOn[0].cnt;
-  base.oldFollowups = oldFollowups[0].cnt;
-
-  for (const s of statuses) {
-    const row = await query(`SELECT COUNT(*) as cnt FROM leads WHERE assigned_to=? AND status=? AND DATE(updated_at) BETWEEN ? AND ?`, [staffId, s.name, dateFrom, dateTo]);
-    base.statusCounts[s.name] = parseInt(row[0].cnt);
-  }
-
-  return base;
+  return {
+    freshAssigned:   parseInt(fresh[0].cnt)      || 0,
+    callsCount:      parseInt(calls[0].cnt)      || 0,
+    followupsCount:  parseInt(followups[0].cnt)  || 0,
+    interestedCount: parseInt(interested[0].cnt) || 0,
+    visitsDoneCount: parseInt(visitsDone[0].cnt) || 0,
+  };
 }
 
 router.get('/my-performance', requireAuth, async (req, res) => {
   const user = req.session.user;
   const period = req.query.period || 'today';
   const { dateFrom, dateTo } = getPeriodDates(period);
-  const statuses = await getActiveStatuses();
-  const metrics = await getStaffMetrics(user.id, dateFrom, dateTo, statuses);
-  res.render('reports/my-performance', { title: 'My Performance', metrics, statuses, period, dateFrom, dateTo });
+  const metrics = await getStaffMetrics(user.id, dateFrom, dateTo);
+  res.render('reports/my-performance', { title: 'My Performance', metrics, period, dateFrom, dateTo });
 });
 
 router.get('/team', requireManagerOrAdmin, async (req, res) => {
@@ -65,7 +88,6 @@ router.get('/team', requireManagerOrAdmin, async (req, res) => {
   const period = req.query.period || 'today';
   const staffId = req.query.staff_id || null;
   const { dateFrom, dateTo } = getPeriodDates(period);
-  const statuses = await getActiveStatuses();
 
   let staffList;
   if (user.role === 'admin') {
@@ -81,18 +103,17 @@ router.get('/team', requireManagerOrAdmin, async (req, res) => {
 
   const teamMetrics = [];
   for (const staff of staffList) {
-    const m = await getStaffMetrics(staff.id, dateFrom, dateTo, statuses);
+    const m = await getStaffMetrics(staff.id, dateFrom, dateTo);
     teamMetrics.push({ ...staff, ...m });
   }
 
   const selectedStaff = staffId ? staffList.find(s => String(s.id) === String(staffId)) : null;
-  const selectedStaffMetrics = selectedStaff ? await getStaffMetrics(selectedStaff.id, dateFrom, dateTo, statuses) : null;
+  const selectedStaffMetrics = selectedStaff ? await getStaffMetrics(selectedStaff.id, dateFrom, dateTo) : null;
   const managers = user.role === 'admin' ? await query("SELECT id, name FROM users WHERE role='manager' AND status='active' ORDER BY name") : [];
 
   res.render('reports/team', {
     title: 'Team Performance',
     teamMetrics,
-    statuses,
     period,
     dateFrom,
     dateTo,
@@ -146,7 +167,7 @@ router.get('/admin', requireAdmin, async (req, res) => {
   }
 
   const selectedStaff = staffId ? await queryOne("SELECT id, name FROM users WHERE id = ? AND role = 'staff'", [staffId]) : null;
-  const selectedStaffMetrics = selectedStaff ? await getStaffMetrics(selectedStaff.id, customDateFrom, customDateTo, statuses) : null;
+  const selectedStaffMetrics = selectedStaff ? await getStaffMetrics(selectedStaff.id, customDateFrom, customDateTo) : null;
 
   let filteredStaff = allStaff;
   if (managerId) {
@@ -157,7 +178,7 @@ router.get('/admin', requireAdmin, async (req, res) => {
   }
 
   const scopedSelectedStaff = selectedStaff && filteredStaff.find(s => String(s.id) === String(selectedStaff.id)) ? selectedStaff : (managerId || projectId ? null : selectedStaff);
-  const scopedSelectedStaffMetrics = scopedSelectedStaff ? await getStaffMetrics(scopedSelectedStaff.id, customDateFrom, customDateTo, statuses) : null;
+  const scopedSelectedStaffMetrics = scopedSelectedStaff ? await getStaffMetrics(scopedSelectedStaff.id, customDateFrom, customDateTo) : null;
 
   res.render('reports/admin', {
     title: 'Reports',

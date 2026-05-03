@@ -54,3 +54,15 @@ id = "230c8DfyMyckOcUgCBtqU"
 uri = "file://artifacts/crm/INSTALL_v1.0.3_HOSTINGER.md"
 type = "text"
 title = "v1.0.3 Hostinger Install Guide"
+
+[[outputs]]
+id = "QIJpzf9sd58qkIj9HWr0f"
+uri = "file://artifacts/crm/public/LeadsLMS-v1.0.4.zip"
+type = "unspecified"
+title = "LeadsLMS v1.0.4 (Simplified Team Performance + Leaderboard)"
+
+[[outputs]]
+id = "FY8r3PvYvM1B0HnXcy3Bx"
+uri = "file://artifacts/crm/INSTALL_v1.0.4_HOSTINGER.md"
+type = "text"
+title = "v1.0.4 Hostinger Install Guide"

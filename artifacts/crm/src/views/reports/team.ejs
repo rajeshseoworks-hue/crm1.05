@@ -40,19 +40,26 @@
       <table class="table table-hover mb-0">
         <thead>
           <tr>
-            <th>Staff</th><th>Fresh</th><th>Acted</th><th>Follow-ups</th>
-            <% if (typeof statuses !== 'undefined' && statuses) { statuses.forEach(s => { %><th title="<%= s.name %>"><%= s.name.length > 10 ? s.name.substring(0,8)+'..' : s.name %></th><% }); } %>
+            <th>Staff</th>
+            <th class="text-center"><i class="bi bi-person-plus-fill text-primary me-1"></i>Fresh</th>
+            <th class="text-center"><i class="bi bi-telephone-fill text-success me-1"></i>Calls</th>
+            <th class="text-center"><i class="bi bi-calendar-check-fill text-info me-1"></i>Follow-ups</th>
+            <th class="text-center"><i class="bi bi-hand-thumbs-up-fill me-1" style="color:#f59e0b;"></i>Interested</th>
+            <th class="text-center"><i class="bi bi-check-circle-fill text-success me-1"></i>Visits Done</th>
           </tr>
         </thead>
         <tbody>
           <% teamMetrics.forEach(s => { %>
             <tr>
               <td class="fw-semibold"><a href="/reports/team?staff_id=<%= s.id %>&period=<%= period %>" class="text-decoration-none"><%= s.name %></a></td>
-              <td><%= s.freshAssigned %></td><td><%= s.freshActedOn %></td><td><%= s.oldFollowups %></td>
-              <% if (typeof statuses !== 'undefined' && statuses) { statuses.forEach(st => { %><td><%= (s.statusCounts && s.statusCounts[st.name]) || 0 %></td><% }); } %>
+              <td class="text-center"><%= s.freshAssigned %></td>
+              <td class="text-center text-success fw-semibold"><%= s.callsCount %></td>
+              <td class="text-center text-info"><%= s.followupsCount %></td>
+              <td class="text-center" style="color:#f59e0b;font-weight:600;"><%= s.interestedCount %></td>
+              <td class="text-center text-success fw-bold"><%= s.visitsDoneCount %></td>
             </tr>
           <% }); %>
-          <% if (!teamMetrics.length) { %><tr><td colspan="<%= 4 + (typeof statuses !== 'undefined' && statuses ? statuses.length : 0) %>" class="empty-state"><i class="bi bi-people"></i>No staff found.</td></tr><% } %>
+          <% if (!teamMetrics.length) { %><tr><td colspan="6" class="empty-state"><i class="bi bi-people"></i>No staff found.</td></tr><% } %>
         </tbody>
       </table>
     </div>
@@ -65,10 +72,10 @@
           <a href="/reports/team?staff_id=<%= s.id %>&period=<%= period %>" class="lead-name text-decoration-none"><%= s.name %></a>
           <div class="d-flex flex-wrap gap-2 mt-2" style="font-size:.88rem;">
             <span><strong><%= s.freshAssigned %></strong> Fresh</span>
-            <span><strong><%= s.freshActedOn %></strong> Acted</span>
-            <% if (typeof statuses !== 'undefined' && statuses) { statuses.forEach(st => { %>
-              <span><strong><%= (s.statusCounts && s.statusCounts[st.name]) || 0 %></strong> <%= st.name.length > 8 ? st.name.substring(0,6)+'..' : st.name %></span>
-            <% }); } %>
+            <span class="text-success"><strong><%= s.callsCount %></strong> Calls</span>
+            <span class="text-info"><strong><%= s.followupsCount %></strong> Follow-ups</span>
+            <span style="color:#f59e0b;"><strong><%= s.interestedCount %></strong> Interested</span>
+            <span class="text-success"><strong><%= s.visitsDoneCount %></strong> Visits</span>
           </div>
         </div>
       <% }); %>
@@ -84,32 +91,36 @@
   <div class="card-header">Detail: <%= selectedStaff.name %></div>
   <div class="card-body">
     <div class="row g-2 g-md-3">
-      <div class="col-4 col-md-3">
+      <div class="col-6 col-md-4 col-lg">
         <div class="stat-card" style="flex-direction:column;text-align:center;gap:.25rem;padding:.75rem;">
-          <div class="stat-value" style="font-size:1.3rem;"><%= selectedStaffMetrics.freshAssigned || 0 %></div>
+          <div class="stat-value" style="font-size:1.4rem;"><%= selectedStaffMetrics.freshAssigned %></div>
           <div class="stat-label">Fresh Assigned</div>
         </div>
       </div>
-      <div class="col-4 col-md-3">
+      <div class="col-6 col-md-4 col-lg">
         <div class="stat-card" style="flex-direction:column;text-align:center;gap:.25rem;padding:.75rem;">
-          <div class="stat-value" style="font-size:1.3rem;"><%= selectedStaffMetrics.freshActedOn || 0 %></div>
-          <div class="stat-label">Acted On</div>
+          <div class="stat-value text-success" style="font-size:1.4rem;"><%= selectedStaffMetrics.callsCount %></div>
+          <div class="stat-label">Calls</div>
         </div>
       </div>
-      <div class="col-4 col-md-3">
+      <div class="col-6 col-md-4 col-lg">
         <div class="stat-card" style="flex-direction:column;text-align:center;gap:.25rem;padding:.75rem;">
-          <div class="stat-value" style="font-size:1.3rem;"><%= selectedStaffMetrics.oldFollowups || 0 %></div>
+          <div class="stat-value text-info" style="font-size:1.4rem;"><%= selectedStaffMetrics.followupsCount %></div>
           <div class="stat-label">Follow-ups</div>
         </div>
       </div>
-      <% if (typeof statuses !== 'undefined' && statuses) { statuses.forEach(s => { %>
-      <div class="col-4 col-md-3">
+      <div class="col-6 col-md-4 col-lg">
         <div class="stat-card" style="flex-direction:column;text-align:center;gap:.25rem;padding:.75rem;">
-          <div class="stat-value" style="font-size:1.3rem;"><%= (selectedStaffMetrics.statusCounts && selectedStaffMetrics.statusCounts[s.name]) || 0 %></div>
-          <div class="stat-label"><%= s.name %></div>
+          <div class="stat-value" style="font-size:1.4rem;color:#f59e0b;"><%= selectedStaffMetrics.interestedCount %></div>
+          <div class="stat-label">Interested</div>
         </div>
       </div>
-      <% }); } %>
+      <div class="col-6 col-md-4 col-lg">
+        <div class="stat-card" style="flex-direction:column;text-align:center;gap:.25rem;padding:.75rem;">
+          <div class="stat-value text-success" style="font-size:1.4rem;"><%= selectedStaffMetrics.visitsDoneCount %></div>
+          <div class="stat-label">Visits Done</div>
+        </div>
+      </div>
     </div>
   </div>
 </div>

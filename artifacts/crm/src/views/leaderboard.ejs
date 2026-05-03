@@ -3,7 +3,7 @@ const presetLabel = activePreset === 'today' ? 'Today' : activePreset === 'week'
 %>
 
 <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
-  <p style="color:var(--text-secondary); font-size:.88rem; margin:0;"><i class="bi bi-info-circle me-1"></i>Based on actual logged activity — no manual entry</p>
+  <p style="color:var(--text-secondary); font-size:.88rem; margin:0;"><i class="bi bi-info-circle me-1"></i>Score = Calls × 1 + Visits Done × 10 — auto-logged, no manual entry</p>
 </div>
 
 <div class="card mb-3">
@@ -31,16 +31,13 @@ const presetLabel = activePreset === 'today' ? 'Today' : activePreset === 'week'
   </div>
 
   <div class="table-responsive">
-    <table class="table table-hover mb-0" style="font-size:.9rem;">
+    <table class="table table-hover mb-0" style="font-size:.92rem;">
       <thead>
         <tr style="background:var(--card-bg);">
           <th style="width:50px;">#</th>
           <th>Staff</th>
-          <th class="text-center"><i class="bi bi-telephone-fill text-success me-1"></i>Calls</th>
-          <th class="text-center"><i class="bi bi-chat-left-text-fill text-warning me-1"></i>Remarks</th>
-          <th class="text-center"><i class="bi bi-calendar-check-fill text-info me-1"></i>Follow-ups</th>
-          <th class="text-center"><i class="bi bi-house-door-fill me-1" style="color:#7c3aed;"></i>Visits<br><small style="font-size:.7rem;">Planned</small></th>
-          <th class="text-center"><i class="bi bi-check-circle-fill text-success me-1"></i>Visits<br><small style="font-size:.7rem;">Done</small></th>
+          <th class="text-center"><i class="bi bi-telephone-fill text-primary me-1"></i>Calls</th>
+          <th class="text-center"><i class="bi bi-check-circle-fill text-success me-1"></i>Visits</th>
           <th class="text-center">Score</th>
         </tr>
       </thead>
@@ -50,11 +47,11 @@ const presetLabel = activePreset === 'today' ? 'Today' : activePreset === 'week'
           <tr style="<%= i === 0 ? 'background:rgba(245,158,11,.07);' : '' %>">
             <td style="vertical-align:middle;">
               <% if (i === 0) { %>
-                <i class="bi bi-trophy-fill fs-5" style="color:#f59e0b;" title="1st Place"></i>
+                <span title="1st Place" style="font-size:1.25rem;">🥇</span>
               <% } else if (i === 1) { %>
-                <i class="bi bi-award-fill fs-5" style="color:#94a3b8;" title="2nd Place"></i>
+                <span title="2nd Place" style="font-size:1.25rem;">🥈</span>
               <% } else if (i === 2) { %>
-                <i class="bi bi-award-fill fs-5" style="color:#b87333;" title="3rd Place"></i>
+                <span title="3rd Place" style="font-size:1.25rem;">🥉</span>
               <% } else { %>
                 <small style="color:#94a3b8; font-weight:600;"><%= i + 1 %></small>
               <% } %>
@@ -64,31 +61,22 @@ const presetLabel = activePreset === 'today' ? 'Today' : activePreset === 'week'
               <span class="badge ms-1" style="background:<%= s.role === 'manager' ? '#7c3aed' : '#4361ee' %>; font-size:.63rem;"><%= s.role %></span>
             </td>
             <td class="text-center" style="vertical-align:middle;">
-              <% if (s.calls > 0) { %><span class="fw-bold text-success fs-6"><%= s.calls %></span><% } else { %><span style="color:#cbd5e1;">—</span><% } %>
+              <% if (s.calls > 0) { %><span class="fw-bold text-primary fs-6"><%= s.calls %></span><% } else { %><span style="color:#cbd5e1;">—</span><% } %>
             </td>
             <td class="text-center" style="vertical-align:middle;">
-              <% if (s.remarks > 0) { %><span class="fw-bold" style="color:#f59e0b;"><%= s.remarks %></span><% } else { %><span style="color:#cbd5e1;">—</span><% } %>
+              <% if (s.visits_done > 0) { %><span class="fw-bold text-success fs-6"><%= s.visits_done %></span><% } else { %><span style="color:#cbd5e1;">—</span><% } %>
             </td>
             <td class="text-center" style="vertical-align:middle;">
-              <% if (s.followups > 0) { %><span class="fw-bold text-info"><%= s.followups %></span><% } else { %><span style="color:#cbd5e1;">—</span><% } %>
-            </td>
-            <td class="text-center" style="vertical-align:middle;">
-              <% if (s.visits_planned > 0) { %><span class="fw-bold" style="color:#7c3aed;"><%= s.visits_planned %></span><% } else { %><span style="color:#cbd5e1;">—</span><% } %>
-            </td>
-            <td class="text-center" style="vertical-align:middle;">
-              <% if (s.visits_done > 0) { %><span class="fw-bold text-success"><%= s.visits_done %></span><% } else { %><span style="color:#cbd5e1;">—</span><% } %>
-            </td>
-            <td class="text-center" style="vertical-align:middle;">
-              <span class="badge <%= s.total > 0 ? 'bg-primary' : 'bg-secondary' %>" style="font-size:.85rem; min-width:32px;"><%= s.total %></span>
+              <span class="badge <%= s.score > 0 ? 'bg-primary' : 'bg-secondary' %>" style="font-size:.95rem; min-width:42px; padding:.4rem .55rem; font-weight:700;"><%= s.score %></span>
             </td>
           </tr>
           <% }); %>
         <% } else { %>
           <tr>
-            <td colspan="8" class="text-center py-5" style="color:#94a3b8;">
+            <td colspan="5" class="text-center py-5" style="color:#94a3b8;">
               <i class="bi bi-inbox me-2 fs-4"></i>
               <div class="mt-2">No activity recorded for this period.</div>
-              <small>Make calls, add remarks, or set follow-ups to see them here.</small>
+              <small>Log calls and mark visits done to see them here.</small>
             </td>
           </tr>
         <% } %>
@@ -98,15 +86,12 @@ const presetLabel = activePreset === 'today' ? 'Today' : activePreset === 'week'
 </div>
 
 <div class="card" style="border:none; background:rgba(67,97,238,.04);">
-  <div class="card-body py-2 px-3" style="font-size:.8rem; color:var(--text-secondary);">
+  <div class="card-body py-2 px-3" style="font-size:.82rem; color:var(--text-secondary);">
     <i class="bi bi-info-circle me-1 text-primary"></i>
     <strong>Score = </strong>
-    <span class="text-success"><i class="bi bi-telephone-fill"></i> Calls</span> +
-    <span style="color:#f59e0b;"><i class="bi bi-chat-left-text-fill"></i> Remarks</span> +
-    <span class="text-info"><i class="bi bi-calendar-check-fill"></i> Follow-ups</span> +
-    <span style="color:#7c3aed;"><i class="bi bi-house-door-fill"></i> Visits Planned</span> +
-    <span class="text-success"><i class="bi bi-check-circle-fill"></i> Visits Done</span>.
-    All data is auto-logged — no manual entry possible.
+    <span class="text-primary"><i class="bi bi-telephone-fill"></i> Calls × 1</span> +
+    <span class="text-success"><i class="bi bi-check-circle-fill"></i> Visits Done × 10</span>.
+    All data is auto-logged from actual call entries and completed visits.
   </div>
 </div>
 
