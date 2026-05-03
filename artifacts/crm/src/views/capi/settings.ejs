@@ -1,0 +1,37 @@
+<div class="mb-3 d-flex gap-2">
+  <a href="/admin/capi" class="btn btn-sm <%= page==='settings'?'btn-primary':'btn-outline-secondary' %>"><i class="bi bi-gear"></i> Settings</a>
+  <a href="/admin/capi/logs" class="btn btn-sm <%= page==='logs'?'btn-primary':'btn-outline-secondary' %>"><i class="bi bi-list-check"></i> CAPI Logs</a>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header"><i class="bi bi-broadcast" style="color:#1877F2"></i> Meta Conversions API</div>
+  <div class="card-body">
+    <form method="POST" action="/admin/capi?_csrf=<%= csrfToken %>">
+      <div class="row g-3">
+        <div class="col-md-6"><label class="form-label">Pixel ID</label><input name="capi_pixel_id" class="form-control" value="<%= cfg.pixelId %>" placeholder="e.g. 1234567890"></div>
+        <div class="col-md-6"><label class="form-label">CAPI Access Token</label><input name="capi_access_token" class="form-control" value="<%= masked.accessToken %>" placeholder="Enter to update; leave masked to keep saved value"></div>
+        <div class="col-md-6"><label class="form-label">Test Event Code (optional)</label><input name="capi_test_event_code" class="form-control" value="<%= cfg.testEventCode %>" placeholder="e.g. TEST12345 (leave blank for live events)"></div>
+        <div class="col-md-6"><label class="form-label">Default Event Source URL</label><input name="capi_event_source_url" class="form-control" value="<%= cfg.eventSourceUrl %>" placeholder="https://yoursite.com"></div>
+        <div class="col-12">
+          <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="capiEnabled" name="capi_enabled" value="1" <%= cfg.enabled?'checked':'' %>><label class="form-check-label" for="capiEnabled">Enable Conversions API</label></div>
+        </div>
+      </div>
+      <div class="mt-3 d-flex gap-2">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i> Save Settings</button>
+        <button type="submit" formaction="/admin/capi/test?_csrf=<%= csrfToken %>" class="btn btn-outline-info"><i class="bi bi-send"></i> Send Test Event</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><i class="bi bi-info-circle"></i> Events Sent Automatically</div>
+  <div class="card-body" style="font-size:.9rem">
+    <ul class="mb-0">
+      <li><b>Lead</b> — when a lead is created from Facebook webhook, manual Add Lead, CSV import, or any API webhook source.</li>
+      <li><b>InterestedLead</b> — when a lead's status is changed to "Interested" (or any status containing "interest").</li>
+      <li><b>VisitPlanned</b> — when a follow-up date is scheduled and the lead status indicates a planned visit.</li>
+    </ul>
+    <div class="mt-2 text-muted" style="font-size:.85rem">All user data (phone, email, name, city) is normalised and SHA256-hashed before being sent. Each event includes a unique <code>event_id</code> for browser-pixel deduplication.</div>
+  </div>
+</div>

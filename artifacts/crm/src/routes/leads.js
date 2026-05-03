@@ -7,6 +7,18 @@ const { parse } = require('csv-parse/sync');
 const XLSX = require('xlsx');
 const { requireAuth } = require('../middleware/auth');
 const { query, queryOne, execute } = require('../db/connection');
+const { sendCapiEventAsync } = require('../lib/capi');
+
+function isInterestedStatus(s) {
+  if (!s) return false;
+  const x = String(s).toLowerCase();
+  return x.includes('interest');
+}
+function isVisitPlannedStatus(s) {
+  if (!s) return false;
+  const x = String(s).toLowerCase();
+  return x === 'visit planned' || (x.includes('visit') && x.includes('plan'));
+}
 
 const upload = multer({
   dest: path.join(__dirname, '..', '..', 'tmp', 'uploads'),
@@ -505,9 +517,18 @@ router.post('/import/execute', requireAuth, async (req, res) => {
       [project_id]
     );
 
+    // v1.0.3 — duplicate control toggles
+    const allowDuplicates = body.allow_duplicates === '1' || body.allow_duplicates === 'on';
+    const updateExisting = body.update_existing === '1' || body.update_existing === 'on';
+
     let imported = 0;
-    let skipped = 0;
+    let skipped = 0;                  // legacy combined skip counter (kept for backward-compat msg)
+    let duplicatesSkipped = 0;
+    let duplicatesUpdated = 0;
+    let invalidRows = 0;
+    let failedRows = 0;
     const errors = [];
+    const newLeadIds = [];
 
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
@@ -541,25 +562,69 @@ router.post('/import/execute', requireAuth, async (req, res) => {
       const city = get(map.city);
       const budget = get(map.budget);
       const remark = get(map.remark);
+      const email = (get(map.email) || '').trim() || null;
 
-      if (!fullName || !mobile) {
-        skipped++;
-        if (skipped <= 5) errors.push(`Row ${i + 2}: Missing name or mobile`);
+      if (!fullName || (!mobile && !email)) {
+        invalidRows++; skipped++;
+        if (skipped <= 5) errors.push(`Row ${i + 2}: Missing name or mobile/email`);
         continue;
       }
-      if (mobile.length < 7) {
-        skipped++;
+      if (mobile && mobile.length < 7) {
+        invalidRows++; skipped++;
         if (skipped <= 5) errors.push(`Row ${i + 2}: Invalid mobile "${mobile}"`);
         continue;
       }
 
+      // v1.0.3 — Duplicate detection (project-wise; mobile first, email fallback)
+      if (!allowDuplicates) {
+        let dup = null;
+        if (mobile) {
+          dup = await queryOne('SELECT id FROM leads WHERE mobile = ? AND project_id = ? LIMIT 1', [mobile, project_id]);
+        }
+        if (!dup && email) {
+          dup = await queryOne('SELECT id FROM leads WHERE email = ? AND project_id = ? LIMIT 1', [email, project_id]).catch(() => null);
+        }
+        if (dup) {
+          if (updateExisting) {
+            // Safe-only update: source/assigned (if mapped); never overwrite remarks/status/follow-up
+            try {
+              if (actualAssignedTo) {
+                await execute('UPDATE leads SET source = COALESCE(?, source), assigned_to = COALESCE(?, assigned_to), updated_at = NOW() WHERE id = ?',
+                  [source || null, actualAssignedTo, dup.id]);
+              } else {
+                await execute('UPDATE leads SET source = COALESCE(?, source), updated_at = NOW() WHERE id = ?',
+                  [source || null, dup.id]);
+              }
+              await logActivity(dup.id, user.id, 'Lead Imported (Updated)', `Safe-update from import by ${user.name}`);
+              duplicatesUpdated++;
+            } catch (_) { duplicatesSkipped++; }
+          } else {
+            duplicatesSkipped++; skipped++;
+          }
+          continue;
+        }
+      }
+
       try {
-        const [result] = await execute(
-          'INSERT INTO leads (full_name, mobile, alternate_mobile, project_id, source, assigned_to, status, last_remark, city, budget) VALUES (?,?,?,?,?,?,?,?,?,?)',
-          [fullName, mobile, altMobile, project_id, source, actualAssignedTo, status || 'New Lead', remark, city, budget]
-        );
-        const leadId = result.insertId;
-        if (!leadId) { skipped++; continue; }
+        // Note: insert email column only if it exists. Try with email first; fall back if column missing.
+        let leadId = null;
+        try {
+          const [result] = await execute(
+            'INSERT INTO leads (full_name, mobile, alternate_mobile, email, project_id, source, assigned_to, status, last_remark, city, budget) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+            [fullName, mobile, altMobile, email, project_id, source, actualAssignedTo, status || 'New Lead', remark, city, budget]
+          );
+          leadId = result.insertId;
+        } catch (e1) {
+          if (String(e1.message).toLowerCase().includes("unknown column 'email'")) {
+            const [result] = await execute(
+              'INSERT INTO leads (full_name, mobile, alternate_mobile, project_id, source, assigned_to, status, last_remark, city, budget) VALUES (?,?,?,?,?,?,?,?,?,?)',
+              [fullName, mobile, altMobile, project_id, source, actualAssignedTo, status || 'New Lead', remark, city, budget]
+            );
+            leadId = result.insertId;
+          } else { throw e1; }
+        }
+        if (!leadId) { failedRows++; skipped++; continue; }
+        newLeadIds.push({ id: leadId, full_name: fullName, mobile, email, city });
 
         for (const cf of customFields) {
           const colChoice = body['cf_' + cf.id];
@@ -583,14 +648,29 @@ router.post('/import/execute', requireAuth, async (req, res) => {
         await logActivity(leadId, user.id, 'Lead Imported', `Imported from file by ${user.name}`);
         imported++;
       } catch (dbErr) {
-        skipped++;
+        failedRows++; skipped++;
         if (skipped <= 5) errors.push(`Row ${i + 2}: ${dbErr.message.substring(0, 60)}`);
       }
     }
 
-    let msg = `Successfully imported ${imported} lead${imported !== 1 ? 's' : ''}.`;
-    if (skipped > 0) msg += ` ${skipped} row${skipped !== 1 ? 's' : ''} skipped.`;
-    if (errors.length) msg += ' Issues: ' + errors.slice(0, 3).join('; ');
+    // v1.0.3 — persist import job log + send CAPI Lead events for new leads
+    try {
+      await execute(
+        `INSERT INTO import_logs (user_id, filename, project_id, total_rows, imported, duplicates_skipped, duplicates_updated, invalid_rows, failed_rows, allow_duplicates, update_existing, notes)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+        [user.id, fileInfo.originalname || null, project_id, rows.length, imported, duplicatesSkipped, duplicatesUpdated, invalidRows, failedRows,
+          allowDuplicates ? 1 : 0, updateExisting ? 1 : 0, errors.slice(0, 5).join(' | ').slice(0, 500)]
+      );
+    } catch (_) { /* table may not exist if migration not yet run */ }
+
+    for (const l of newLeadIds) {
+      sendCapiEventAsync({ eventName: 'Lead', lead: l, source: 'import' });
+    }
+
+    let msg = `Imported ${imported} | Duplicates skipped ${duplicatesSkipped}` +
+      (duplicatesUpdated ? ` | Duplicates updated ${duplicatesUpdated}` : '') +
+      ` | Invalid ${invalidRows} | Failed ${failedRows} | Total rows ${rows.length}`;
+    if (errors.length) msg += '. Issues: ' + errors.slice(0, 3).join('; ');
     req.flash('success', msg);
     res.redirect('/leads');
   } catch (err) {
@@ -670,6 +750,19 @@ router.post('/', requireAuth, async (req, res) => {
           [leadId, cf.id, val]
         );
       }
+    }
+
+    sendCapiEventAsync({
+      eventName: 'Lead',
+      lead: { id: leadId, full_name: full_name.trim(), mobile: mobile.trim(), email: req.body.email || null, city: city || null },
+      source: 'manual'
+    });
+    if (isInterestedStatus(status)) {
+      sendCapiEventAsync({
+        eventName: 'InterestedLead',
+        lead: { id: leadId, full_name: full_name.trim(), mobile: mobile.trim(), email: req.body.email || null, city: city || null },
+        source: 'manual'
+      });
     }
 
     req.flash('success', 'Lead created successfully.');
@@ -1211,6 +1304,14 @@ router.post('/:id/visit', requireAuth, async (req, res) => {
     const newStatus = visit_status === 'Done' ? 'Visit Done' : 'Visit Planned';
     await execute('UPDATE leads SET status = ?, updated_at = NOW() WHERE id = ?', [newStatus, leadId]);
     await logActivity(leadId, user.id, `Visit ${visit_status || 'Planned'}`, `Visit: ${visit_date || 'TBD'}${visit_feedback ? ' — ' + visit_feedback : ''}`);
+    if (isVisitPlannedStatus(newStatus)) {
+      sendCapiEventAsync({
+        eventName: 'VisitPlanned',
+        lead: { id: leadId, full_name: lead.full_name, mobile: lead.mobile, email: lead.email || null, city: lead.city || null },
+        source: 'manual',
+        customData: { visit_date: visit_date || null }
+      });
+    }
     req.flash('success', 'Visit updated.');
   } catch (err) {
     console.error(err);
@@ -1365,6 +1466,13 @@ router.post('/:id/quick-status', requireAuth, async (req, res) => {
 
     await execute('UPDATE leads SET status = ?, followup_notified = false, last_update_time = NOW(), updated_at = NOW() WHERE id = ?', [status, leadId]);
     await logActivity(leadId, user.id, 'Status Changed', `"${prevStatus}" → "${status}"`);
+    if (isInterestedStatus(status) && !isInterestedStatus(prevStatus)) {
+      sendCapiEventAsync({
+        eventName: 'InterestedLead',
+        lead: { id: leadId, full_name: lead.full_name, mobile: lead.mobile, email: lead.email || null, city: lead.city || null },
+        source: 'manual'
+      });
+    }
     res.json({ ok: true, status, color: validStatus.color });
   } catch (err) {
     console.error('Quick status error:', err);

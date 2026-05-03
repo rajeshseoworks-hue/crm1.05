@@ -4,6 +4,70 @@ All notable changes to LeadsLMS are listed here. The latest version is at the to
 
 ---
 
+## v1.0.3 — 2026-05-03
+
+**Import duplicate control + Facebook Lead Ads (real Meta protocol) + Meta Conversions API.**
+
+### New — Import Leads
+- **"Import duplicate leads also" toggle** on the Import Leads page (default OFF)
+  - OFF: rows whose mobile already exists in the same project are skipped (fallback: email if no mobile). Project-wise duplicate check.
+  - ON: every valid row is imported regardless of duplicates
+- **"Update existing duplicate lead instead of creating new" toggle** (only visible when duplicates are skipped, default OFF)
+  - When ON, only safe fields (source, assigned-to) are updated. Existing remarks, status, follow-ups and activity history are **never** overwritten.
+- Import summary now shows: **Imported / Duplicates skipped / Duplicates updated / Invalid / Failed / Total rows**
+- Every import job is recorded in the new `import_logs` table for audit
+
+### New — Facebook Lead Ads (full Meta protocol)
+- Super Admin panel at **Settings → Facebook Leads** (`/admin/facebook`)
+  - Stores Meta App ID, App Secret, Page Access Token, Verify Token
+  - Auto-generated Webhook Callback URL with copy button
+  - **Test Token** button validates token via Graph `debug_token` endpoint and shows expiry
+  - App Secret and Page Access Token are masked after save
+- **Page & Form Mappings** page — map each Facebook Lead Form to:
+  - CRM Project, Lead Source, Default Status, Default Assigned Staff, Manager, Campaign Tag
+  - Per-mapping Duplicate Action (skip / import)
+  - Optional **round-robin** assignment (JSON array of staff IDs)
+  - Optional **Field Map** JSON (Facebook field name ↔ CRM field). Unknown FB fields are saved into the lead remark so no data is lost.
+- **Webhook receiver** — `GET /api/webhook/facebook` for verification, `POST /api/webhook/facebook` for live leadgen events
+  - Validates `hub.verify_token` on GET
+  - Validates `X-Hub-Signature-256` HMAC on POST (when App Secret is set)
+  - Fetches full lead details from Graph API v19 using the `leadgen_id`
+  - Stores raw webhook payload + fetched Graph payload for every event
+- **Integration Logs** page — full audit (page/form/leadgen IDs, CRM Lead ID, status badge, error message, "View" raw payload, "Retry" button on failed events)
+- **Manual Test Tool** — paste a `leadgen_id` and click "Fetch & Import Test Lead" to validate end-to-end
+- Only Super Admin can access Facebook integration settings
+
+### New — Meta Conversions API (CAPI)
+- Super Admin panel at **Settings → Meta CAPI** (`/admin/capi`)
+  - Pixel ID, CAPI Access Token, Test Event Code, Default Event Source URL
+  - Enable / Disable toggle
+  - **Send Test Event** button (uses Test Event Code so events appear in Meta Events Manager → Test Events without affecting reporting)
+- Events sent automatically:
+  - `Lead` — when a lead is created from Facebook webhook, manual Add Lead, CSV import, or any external API webhook source
+  - `InterestedLead` — when a lead's status is changed to anything containing "Interested"
+  - `VisitPlanned` — when the visit endpoint is used and the resulting status is Visit Planned
+- All user data (phone, email, first name, last name, city) is **normalised and SHA256-hashed** before being sent
+- Each event includes a unique `event_id` (deduplicates against browser pixel)
+- **CAPI Logs** page — event name, lead, pixel, source, HTTP code, response body, error message, event ID
+
+### Database
+- New tables (all CREATE IF NOT EXISTS, safe to re-run): `app_settings`, `facebook_form_mappings`, `facebook_integration_logs`, `meta_capi_logs`, `import_logs`
+- **No destructive changes.** No existing tables/columns are altered. No data is reset.
+- New migration: `migrations/20260503_02_v103_facebook_capi_import.sql`
+
+### Security
+- All Facebook + CAPI credentials stored in DB (not .env), masked in UI after save
+- Verify Token validated on every GET callback
+- HMAC SHA256 webhook signature validated on POST when App Secret is configured
+- All admin routes require admin role (`requireAdmin`)
+- Phone/email/name/city SHA256-hashed before any CAPI request leaves the server
+
+### Backward compatibility
+- Existing `integrations` table and generic `/api/webhook/:source` endpoint are unchanged — 99acres / MagicBricks / Housing / WhatsApp integrations still work exactly as before
+- Old import flow without checkboxes still functions identically (default OFF = same skipping behaviour as the old code, but with a clearer summary)
+
+---
+
 ## v1.0.2 — 2026-05-03
 
 **Bulk Multi-Staff Tracks + mobile portrait bulk-select fix.**

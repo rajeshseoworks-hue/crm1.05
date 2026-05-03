@@ -25,6 +25,8 @@ const webhooksRoutes = require('./routes/webhooks');
 const pushRoutes = require('./routes/push');
 const leaderboardRoutes = require('./routes/leaderboard');
 const adminToolsRoutes = require('./routes/admin-tools');
+const facebookRoutes = require('./routes/facebook');
+const capiRoutes = require('./routes/capi');
 
 const app = express();
 
@@ -204,6 +206,8 @@ app.use('/integrations', integrationsRoutes);
 app.use('/push', pushRoutes);
 app.use('/leaderboard', leaderboardRoutes);
 app.use('/admin/system', adminToolsRoutes);
+app.use('/admin/facebook', facebookRoutes);
+app.use('/admin/capi', capiRoutes);
 
 app.use((req, res) => {
   res.status(404).render('error', { title: 'Page Not Found', message: 'The page you requested does not exist.', code: 404 });

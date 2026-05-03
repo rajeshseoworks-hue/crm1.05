@@ -1,0 +1,103 @@
+<%- include('_nav') %>
+
+<div class="card mb-3">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-diagram-3"></i> Page & Form Mappings</span>
+    <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addMappingModal"><i class="bi bi-plus-lg"></i> Add Mapping</button>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr>
+          <th>Page</th><th>Form</th><th>Project</th><th>Source</th><th>Assigned</th><th>Status</th><th>Dup</th><th>Actions</th>
+        </tr></thead>
+        <tbody>
+          <% if (!mappings.length) { %><tr><td colspan="8" class="text-center text-muted py-4">No mappings yet. Click "Add Mapping" above.</td></tr><% } %>
+          <% mappings.forEach(m => { %>
+          <tr>
+            <td><div class="fw-semibold"><%= m.page_name || '-' %></div><div class="text-muted small"><%= m.page_id %></div></td>
+            <td><div class="fw-semibold"><%= m.form_name || '-' %></div><div class="text-muted small"><%= m.form_id %></div></td>
+            <td><%= m.project_name || '-' %></td>
+            <td><%= m.source %></td>
+            <td><%= m.assigned_name || (m.round_robin_staff_ids ? 'Round-robin' : 'Unassigned') %></td>
+            <td><%= m.default_status %></td>
+            <td><span class="badge bg-<%= m.duplicate_action==='skip'?'secondary':'warning' %>"><%= m.duplicate_action %></span></td>
+            <td>
+              <button class="btn btn-sm btn-outline-primary editBtn"
+                data-payload='<%= JSON.stringify(m).replace(/</g,"\\u003c") %>'>Edit</button>
+              <form method="POST" action="/admin/facebook/mappings/<%= m.id %>/delete?_csrf=<%= csrfToken %>" class="d-inline" onsubmit="return confirm('Delete this mapping?')">
+                <button class="btn btn-sm btn-outline-danger">Delete</button>
+              </form>
+            </td>
+          </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="addMappingModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <form method="POST" action="/admin/facebook/mappings?_csrf=<%= csrfToken %>" id="mappingForm">
+        <div class="modal-header"><h5 class="modal-title" id="mappingModalTitle">Add Facebook Form Mapping</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <input type="hidden" name="id" id="m_id">
+          <div class="row g-3">
+            <div class="col-md-6"><label class="form-label">Facebook Page ID *</label><input name="page_id" id="m_page_id" class="form-control" required></div>
+            <div class="col-md-6"><label class="form-label">Page Name (display)</label><input name="page_name" id="m_page_name" class="form-control"></div>
+            <div class="col-md-6"><label class="form-label">Lead Form ID *</label><input name="form_id" id="m_form_id" class="form-control" required></div>
+            <div class="col-md-6"><label class="form-label">Form Name (display)</label><input name="form_name" id="m_form_name" class="form-control" placeholder="e.g. Green Villa 2 Lead Form"></div>
+            <div class="col-md-6"><label class="form-label">CRM Project *</label>
+              <select name="project_id" id="m_project_id" class="form-select" required><option value="">Select…</option><% projects.forEach(p=>{ %><option value="<%= p.id %>"><%= p.name %></option><% }) %></select>
+            </div>
+            <div class="col-md-6"><label class="form-label">Lead Source</label>
+              <select name="source" id="m_source" class="form-select"><option value="Facebook Lead Ads">Facebook Lead Ads</option><% sources.forEach(s=>{ if(s.name!=='Facebook Lead Ads'){ %><option value="<%= s.name %>"><%= s.name %></option><% }}) %></select>
+            </div>
+            <div class="col-md-6"><label class="form-label">Default Assigned Staff</label>
+              <select name="default_assigned_to" id="m_default_assigned_to" class="form-select"><option value="">Unassigned (or use round-robin below)</option><% staff.forEach(u=>{ %><option value="<%= u.id %>"><%= u.name %> (<%= u.role %>)</option><% }) %></select>
+            </div>
+            <div class="col-md-6"><label class="form-label">Default Status</label>
+              <select name="default_status" id="m_default_status" class="form-select"><% statuses.forEach(s=>{ %><option value="<%= s.name %>" <%= s.name==='New Lead'?'selected':'' %>><%= s.name %></option><% }) %></select>
+            </div>
+            <div class="col-md-6"><label class="form-label">Campaign Tag (optional)</label><input name="campaign_tag" id="m_campaign_tag" class="form-control"></div>
+            <div class="col-md-6"><label class="form-label">Duplicate Action</label>
+              <select name="duplicate_action" id="m_duplicate_action" class="form-select"><option value="skip">Skip duplicates</option><option value="import">Import duplicates</option></select>
+            </div>
+            <div class="col-md-6"><label class="form-label">Round-Robin Staff IDs (optional JSON array)</label>
+              <input name="round_robin_staff_ids" id="m_round_robin" class="form-control" placeholder='e.g. [3,5,7]'>
+              <div class="form-text" style="font-size:.8rem">If set, overrides Default Assigned. Rotates per incoming lead.</div>
+            </div>
+            <div class="col-12"><label class="form-label">Field Map (optional JSON)</label>
+              <textarea name="field_map" id="m_field_map" class="form-control" rows="3" placeholder='e.g. {"full_name":"name","mobile":"phone_number","email":"email"}'></textarea>
+              <div class="form-text" style="font-size:.8rem">Map CRM field → Facebook field name. Leave blank to use sensible defaults. Unknown FB fields are saved into the lead remark.</div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Save Mapping</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.editBtn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const m = JSON.parse(btn.dataset.payload);
+    document.getElementById('mappingModalTitle').textContent = 'Edit Mapping #' + m.id;
+    document.getElementById('m_id').value = m.id;
+    ['page_id','page_name','form_id','form_name','project_id','source','default_status','default_assigned_to','campaign_tag','duplicate_action'].forEach(k=>{
+      const el = document.getElementById('m_'+k); if (el) el.value = m[k] == null ? '' : m[k];
+    });
+    document.getElementById('m_round_robin').value = m.round_robin_staff_ids || '';
+    document.getElementById('m_field_map').value = m.field_map || '';
+    new bootstrap.Modal(document.getElementById('addMappingModal')).show();
+  });
+});
+document.getElementById('addMappingModal').addEventListener('hidden.bs.modal',()=>{
+  document.getElementById('mappingForm').reset();
+  document.getElementById('m_id').value = '';
+  document.getElementById('mappingModalTitle').textContent = 'Add Facebook Form Mapping';
+});
+</script>

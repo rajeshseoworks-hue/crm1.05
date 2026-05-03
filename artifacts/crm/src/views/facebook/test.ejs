@@ -1,0 +1,24 @@
+<%- include('_nav') %>
+
+<div class="card">
+  <div class="card-header"><i class="bi bi-bug"></i> Manual Test — Fetch & Import a Real Lead</div>
+  <div class="card-body">
+    <form method="POST" action="/admin/facebook/test?_csrf=<%= csrfToken %>" class="row g-2">
+      <div class="col-md-9"><input name="leadgen_id" class="form-control" placeholder="Paste leadgen_id (from a real Facebook test lead or Lead Ads Helper)" required></div>
+      <div class="col-md-3"><button class="btn btn-primary w-100">Fetch &amp; Import Test Lead</button></div>
+    </form>
+    <div class="form-text mt-2" style="font-size:.85rem">Tip: use Meta's "Lead Ads Testing Tool" (developers.facebook.com/tools/lead-ads-testing/) to submit a test lead and copy its leadgen_id.</div>
+
+    <% if (result) { %>
+      <div class="mt-3 alert alert-<%= result.ok?'success':'danger' %>">
+        <% if (result.ok) { %>
+          <strong>Action:</strong> <%= result.action || 'done' %><br>
+          <% if (result.leadId) { %><strong>CRM Lead:</strong> <a href="/leads/<%= result.leadId %>">#<%= result.leadId %></a><br><% } %>
+          <% if (result.message) { %><strong>Message:</strong> <%= result.message %><% } %>
+        <% } else { %>
+          <strong>Error:</strong> <%= result.error %>
+        <% } %>
+      </div>
+    <% } %>
+  </div>
+</div>

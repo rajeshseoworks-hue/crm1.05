@@ -1,0 +1,61 @@
+<%- include('_nav') %>
+
+<div class="card mb-3">
+  <div class="card-header"><i class="bi bi-facebook" style="color:#1877F2"></i> Meta App / Access Token Setup</div>
+  <div class="card-body">
+    <form method="POST" action="/admin/facebook?_csrf=<%= csrfToken %>">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label">Meta App ID</label>
+          <input type="text" name="fb_app_id" class="form-control" value="<%= cfg.appId %>" placeholder="e.g. 1234567890123456">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Meta App Secret</label>
+          <input type="text" name="fb_app_secret" class="form-control" value="<%= masked.appSecret %>" placeholder="Enter to update; leave masked to keep saved value">
+          <div class="form-text" style="font-size:.8rem">Stored encrypted in DB. Never shown in full again.</div>
+        </div>
+        <div class="col-md-12">
+          <label class="form-label">Page Access Token</label>
+          <textarea name="fb_page_access_token" class="form-control" rows="2" placeholder="EAAG...; long-lived token recommended"><%= masked.pageAccessToken %></textarea>
+          <div class="form-text" style="font-size:.8rem">Generate from Meta Business Suite → System Users → Generate Token (Page → leads_retrieval, pages_manage_metadata, pages_read_engagement).</div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Verify Token</label>
+          <input type="text" name="fb_verify_token" class="form-control" value="<%= cfg.verifyToken %>" placeholder="Any long random string you choose">
+          <div class="form-text" style="font-size:.8rem">Used during webhook subscription. Paste this exact value into Meta Developers → Webhook → Verify Token.</div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Webhook Callback URL</label>
+          <div class="input-group">
+            <input type="text" id="webhookUrl" class="form-control" readonly value="<%= webhookUrl %>">
+            <button type="button" class="btn btn-outline-secondary" onclick="navigator.clipboard.writeText(document.getElementById('webhookUrl').value);this.innerHTML='Copied!'">Copy</button>
+          </div>
+          <div class="form-text" style="font-size:.8rem">Paste into Meta Developers → Webhooks → Page → Callback URL. Subscribe to <b>leadgen</b> field.</div>
+        </div>
+        <div class="col-12">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="fbEnabled" name="fb_enabled" value="1" <%= cfg.enabled?'checked':'' %>>
+            <label class="form-check-label" for="fbEnabled">Enable Facebook Lead Ads integration</label>
+          </div>
+        </div>
+      </div>
+      <div class="mt-3 d-flex gap-2 flex-wrap">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i> Save Settings</button>
+        <button type="submit" formaction="/admin/facebook/test-connection?_csrf=<%= csrfToken %>" class="btn btn-outline-info"><i class="bi bi-shield-check"></i> Test Token / Refresh Validity</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><i class="bi bi-info-circle"></i> Quick Setup Guide</div>
+  <div class="card-body" style="font-size:.9rem">
+    <ol class="mb-0">
+      <li>Fill App ID, App Secret, Page Access Token, and Verify Token, then <b>Save Settings</b>.</li>
+      <li>Open Meta for Developers → your App → Webhooks → Page → <b>Subscribe to "leadgen"</b>. Paste the Webhook Callback URL above and your Verify Token.</li>
+      <li>Click "Verify and Save" in Meta — our webhook will respond to the verification challenge.</li>
+      <li>Open <a href="/admin/facebook/mappings">Page & Form Mappings</a> and add a mapping for each Lead Form (Page ID + Form ID → CRM project + assigned staff).</li>
+      <li>Test with the <a href="/admin/facebook/test">Manual Test</a> tool by pasting a real <code>leadgen_id</code>.</li>
+    </ol>
+  </div>
+</div>

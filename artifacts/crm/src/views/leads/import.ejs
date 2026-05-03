@@ -62,6 +62,28 @@
             </div>
           </div>
 
+          <div class="mb-3 p-3" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">
+            <div class="form-check form-switch mb-2">
+              <input class="form-check-input" type="checkbox" id="allowDuplicates" name="allow_duplicates" value="1">
+              <label class="form-check-label fw-semibold" for="allowDuplicates">
+                Import duplicate leads also
+              </label>
+              <div class="form-text" style="font-size:.8rem;margin-top:.1rem">
+                Off (default): rows whose mobile (or email if no mobile) already exists in the same project will be <b>skipped</b>.<br>
+                On: every valid row is imported, even if a duplicate exists.
+              </div>
+            </div>
+            <div class="form-check form-switch" id="updateExistingWrap" style="display:none">
+              <input class="form-check-input" type="checkbox" id="updateExisting" name="update_existing" value="1">
+              <label class="form-check-label" for="updateExisting">
+                Update existing duplicate lead instead of creating new
+              </label>
+              <div class="form-text" style="font-size:.8rem;margin-top:.1rem">
+                Only safe fields (source, assigned-to) are updated. Existing remarks, status, follow-ups and activity history are <b>never</b> overwritten.
+              </div>
+            </div>
+          </div>
+
           <div class="mb-3">
             <label class="form-label">Upload File <span class="text-danger">*</span></label>
             <input type="file" name="file" class="form-control" accept=".csv,.xlsx,.xls" required id="importFile">
@@ -113,4 +135,11 @@ document.getElementById('importForm').addEventListener('submit', function() {
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Reading file...';
 });
+// Show "Update existing" only when "Import duplicates" is OFF (mutually exclusive scenarios).
+(function(){
+  var allow = document.getElementById('allowDuplicates');
+  var wrap = document.getElementById('updateExistingWrap');
+  function toggle(){ wrap.style.display = allow.checked ? 'none' : ''; }
+  allow.addEventListener('change', toggle); toggle();
+})();
 </script>

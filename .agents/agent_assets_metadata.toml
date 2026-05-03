@@ -42,3 +42,15 @@ id = "xVFaIwdU1b-nN6j7pHSMp"
 uri = "file://artifacts/crm/public/LeadsLMS-v1.0.2.zip"
 type = "unspecified"
 title = "LeadsLMS v1.0.2 — Bulk Multi-Staff Tracks + Mobile Fix"
+
+[[outputs]]
+id = "lVPA_BX8N5hnqDJ9h6nhb"
+uri = "file://artifacts/crm/public/LeadsLMS-v1.0.3.zip"
+type = "unspecified"
+title = "LeadsLMS v1.0.3 (Import Dup Control + Facebook Lead Ads + Meta CAPI)"
+
+[[outputs]]
+id = "230c8DfyMyckOcUgCBtqU"
+uri = "file://artifacts/crm/INSTALL_v1.0.3_HOSTINGER.md"
+type = "text"
+title = "v1.0.3 Hostinger Install Guide"

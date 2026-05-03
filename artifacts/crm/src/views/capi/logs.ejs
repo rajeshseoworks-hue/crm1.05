@@ -1,0 +1,31 @@
+<div class="mb-3 d-flex gap-2">
+  <a href="/admin/capi" class="btn btn-sm <%= page==='settings'?'btn-primary':'btn-outline-secondary' %>"><i class="bi bi-gear"></i> Settings</a>
+  <a href="/admin/capi/logs" class="btn btn-sm <%= page==='logs'?'btn-primary':'btn-outline-secondary' %>"><i class="bi bi-list-check"></i> CAPI Logs</a>
+</div>
+
+<div class="card">
+  <div class="card-header">CAPI Event Log <span class="text-muted small">(latest 200)</span></div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0" style="font-size:.85rem">
+        <thead><tr><th>When</th><th>Event</th><th>Lead</th><th>Pixel</th><th>Source</th><th>Status</th><th>HTTP</th><th>Event ID</th><th>Error</th></tr></thead>
+        <tbody>
+          <% if (!logs.length) { %><tr><td colspan="9" class="text-center text-muted py-4">No CAPI events sent yet.</td></tr><% } %>
+          <% logs.forEach(l=>{ %>
+          <tr>
+            <td><%= new Date(l.created_at).toLocaleString() %></td>
+            <td><span class="badge bg-info text-dark"><%= l.event_name %></span></td>
+            <td><% if (l.lead_id) { %><a href="/leads/<%= l.lead_id %>">#<%= l.lead_id %></a> <%= l.lead_name||'' %><% } else { %>-<% } %></td>
+            <td class="text-muted small"><%= l.pixel_id || '-' %></td>
+            <td><%= l.source || '-' %></td>
+            <td><% var cls={sent:'success',failed:'danger',test:'warning'}[l.status]||'secondary' %><span class="badge bg-<%= cls %>"><%= l.status %></span></td>
+            <td><%= l.http_code || '-' %></td>
+            <td class="text-muted small"><code><%= l.event_id || '' %></code></td>
+            <td class="text-danger small" style="max-width:240px"><%= l.error_message||'' %></td>
+          </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
