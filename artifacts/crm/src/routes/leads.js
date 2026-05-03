@@ -740,6 +740,67 @@ router.post('/bulk-action', requireAuth, async (req, res) => {
       await execute(`DELETE FROM lead_visits WHERE lead_id IN (${aph})`, allowedIds);
       await execute(`DELETE FROM leads WHERE id IN (${aph})`, allowedIds);
       req.flash('success', `${allowedIds.length} lead(s) deleted.`);
+    } else if (action === 'multi_track') {
+      // Bulk Multi-Staff Tracks: share selected leads with one or more staff,
+      // each gets an independent fresh follow-up track.
+      let staffIds = req.body.multi_track_staff_ids;
+      if (!staffIds) staffIds = [];
+      if (!Array.isArray(staffIds)) staffIds = [staffIds];
+      staffIds = staffIds.map(id => parseInt(id)).filter(Boolean);
+
+      if (!staffIds.length) {
+        req.flash('error', 'Select at least one staff member to share with.');
+        return res.redirect(back);
+      }
+
+      // Validate every staffId for managers (must be in their team)
+      if (user.role === 'manager') {
+        for (const sid of staffIds) {
+          if (!(await validateAssignment(user.id, sid))) {
+            req.flash('error', 'You can only share leads with staff in your team.');
+            return res.redirect(back);
+          }
+        }
+      }
+
+      // Look up staff names for activity log
+      const sph = staffIds.map(() => '?').join(',');
+      const staffRows = await query(`SELECT id, name FROM users WHERE id IN (${sph}) AND status = 'active'`, staffIds);
+      const validStaffIds = staffRows.map(s => s.id);
+      const staffNameMap = {};
+      staffRows.forEach(s => { staffNameMap[s.id] = s.name; });
+
+      if (!validStaffIds.length) {
+        req.flash('error', 'No valid active staff selected.');
+        return res.redirect(back);
+      }
+
+      let created = 0, skipped = 0, failed = 0;
+      for (const leadId of allowedIds) {
+        for (const staffId of validStaffIds) {
+          try {
+            const existing = await queryOne('SELECT id FROM lead_staff_tracks WHERE lead_id = ? AND staff_id = ?', [leadId, staffId]);
+            if (existing) { skipped++; continue; }
+            await execute(
+              'INSERT INTO lead_staff_tracks (lead_id, staff_id, assigned_by, status) VALUES (?,?,?,?)',
+              [leadId, staffId, user.id, 'New Lead']
+            );
+            await logActivity(leadId, user.id, 'Multi-Assigned (Bulk)', `Lead shared with ${staffNameMap[staffId]} via bulk action — independent follow-up track created.`);
+            await logTrackActivity(leadId, staffId, 'Track Created', `Track created by ${user.name} via bulk share. Lead assigned for independent follow-up.`);
+            created++;
+          } catch (e) {
+            console.error(`multi_track lead=${leadId} staff=${staffId}`, e);
+            failed++;
+          }
+        }
+      }
+
+      const skippedIds = ids.length - allowedIds.length; // leads filtered out by permission
+      let msg = `Multi-Staff Tracks: ${created} created, ${skipped} already existed (skipped)`;
+      if (failed > 0) msg += `, ${failed} failed`;
+      if (skippedIds > 0) msg += ` — ${skippedIds} lead(s) skipped (no permission)`;
+      msg += '.';
+      req.flash(failed > 0 ? 'error' : 'success', msg);
     } else {
       req.flash('error', 'Invalid bulk action.');
     }

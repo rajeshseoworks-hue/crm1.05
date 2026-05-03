@@ -127,6 +127,7 @@ const currentPerPage = filters.per_page || '25';
             <option value="assign">Assign To</option>
             <option value="status">Change Status</option>
             <option value="export">Export CSV</option>
+            <option value="multi_track">Create Multi-Staff Tracks</option>
             <% if (user.role === 'admin') { %><option value="delete">Delete</option><% } %>
           </select>
         </div>
@@ -438,6 +439,56 @@ const currentPerPage = filters.per_page || '25';
 </div>
 
 <% if (user.role !== 'staff') { %>
+<div class="modal fade" id="bulkMultiTrackModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <form id="bulkMultiTrackForm" method="POST" action="/leads/bulk-action">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="return_url" class="bulk-return-url" value="">
+        <input type="hidden" name="action" value="multi_track">
+        <div id="bulkMultiTrackLeadInputs"></div>
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="bi bi-people-fill me-2 text-primary"></i>Create Multi-Staff Tracks</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-info py-2 mb-3" style="font-size:.85rem;">
+            <i class="bi bi-info-circle me-1"></i>
+            Sharing <strong><span id="bulkMultiTrackCount">0</span> lead(s)</strong> with the staff selected below.
+            Each staff gets a <strong>fresh, independent follow-up track</strong> — they will <em>not</em> see the original assignee's old remarks or activity. The original primary owner is unchanged.
+          </div>
+          <div class="mb-2">
+            <input type="text" id="mtStaffSearch" class="form-control form-control-sm" placeholder="Search staff by name…">
+          </div>
+          <div class="form-check border-bottom pb-2 mb-2">
+            <input class="form-check-input" type="checkbox" id="mtStaffSelectAll">
+            <label class="form-check-label fw-semibold" for="mtStaffSelectAll">Select all visible</label>
+          </div>
+          <div style="max-height: 320px; overflow-y: auto;">
+            <% if (staffList && staffList.length) { %>
+              <% staffList.forEach(function(s) { %>
+                <div class="form-check mt-staff-row py-1" data-name="<%= s.name %>">
+                  <input class="form-check-input mt-staff-cb" type="checkbox" name="multi_track_staff_ids" value="<%= s.id %>" id="mtStaff_<%= s.id %>">
+                  <label class="form-check-label" for="mtStaff_<%= s.id %>">
+                    <%= s.name %>
+                    <% if (s.role === 'manager') { %><span class="badge bg-secondary ms-1" style="font-size:.65rem;">Manager</span><% } %>
+                  </label>
+                </div>
+              <% }); %>
+            <% } else { %>
+              <div class="text-muted small">No staff available.</div>
+            <% } %>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary"><i class="bi bi-share me-1"></i>Share &amp; Create Tracks</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
 <div class="modal fade" id="assignModal" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
@@ -581,10 +632,13 @@ bulkActionSelect.addEventListener('change', function() {
   document.getElementById('bulkStatusWrap').style.display = v === 'status' ? 'inline-block' : 'none';
   var btn = document.getElementById('bulkSubmitBtn');
   btn.disabled = !v;
-  // Relabel button when exporting so it's clear what will happen
-  btn.innerHTML = (v === 'export')
-    ? '<i class="bi bi-download me-1"></i>Download CSV'
-    : '<i class="bi bi-check-lg me-1"></i>Apply';
+  if (v === 'export') {
+    btn.innerHTML = '<i class="bi bi-download me-1"></i>Download CSV';
+  } else if (v === 'multi_track') {
+    btn.innerHTML = '<i class="bi bi-people me-1"></i>Choose Staff';
+  } else {
+    btn.innerHTML = '<i class="bi bi-check-lg me-1"></i>Apply';
+  }
 });
 
 document.getElementById('bulkForm').addEventListener('submit', function(e) {
@@ -595,11 +649,31 @@ document.getElementById('bulkForm').addEventListener('submit', function(e) {
   if (rurl) rurl.value = window.location.pathname + window.location.search;
 
   if (action === 'export') {
-    // Hijack: route through GET /leads/export?ids=... so browser downloads CSV
     e.preventDefault();
     if (!selectedLeads.size) { alert('Please select at least one lead to export.'); return; }
     var ids = Array.from(selectedLeads).join(',');
     window.location.href = '/leads/export?ids=' + encodeURIComponent(ids);
+    return;
+  }
+  if (action === 'multi_track') {
+    e.preventDefault();
+    if (!selectedLeads.size) { alert('Please select at least one lead.'); return; }
+    var countEl = document.getElementById('bulkMultiTrackCount');
+    if (countEl) countEl.textContent = selectedLeads.size;
+    document.querySelectorAll('#bulkMultiTrackForm .mt-staff-cb').forEach(function(cb){ cb.checked = false; });
+    var sa = document.getElementById('mtStaffSelectAll'); if (sa) sa.checked = false;
+    var sr = document.getElementById('mtStaffSearch'); if (sr) { sr.value = ''; document.querySelectorAll('#bulkMultiTrackModal .mt-staff-row').forEach(function(r){ r.style.display=''; }); }
+    var inputsHost = document.getElementById('bulkMultiTrackLeadInputs');
+    inputsHost.innerHTML = '';
+    selectedLeads.forEach(function(id) {
+      var inp = document.createElement('input');
+      inp.type = 'hidden'; inp.name = 'lead_ids'; inp.value = id;
+      inputsHost.appendChild(inp);
+    });
+    var rurl2 = document.querySelector('#bulkMultiTrackForm .bulk-return-url');
+    if (rurl2) rurl2.value = window.location.pathname + window.location.search;
+    var modal = new bootstrap.Modal(document.getElementById('bulkMultiTrackModal'));
+    modal.show();
     return;
   }
   if (action === 'delete') {
@@ -608,6 +682,36 @@ document.getElementById('bulkForm').addEventListener('submit', function(e) {
     }
   }
 });
+
+(function() {
+  var modal = document.getElementById('bulkMultiTrackModal');
+  if (!modal) return;
+  var search = document.getElementById('mtStaffSearch');
+  if (search) {
+    search.addEventListener('input', function() {
+      var q = this.value.toLowerCase();
+      modal.querySelectorAll('.mt-staff-row').forEach(function(row) {
+        var name = (row.dataset.name || '').toLowerCase();
+        row.style.display = name.indexOf(q) >= 0 ? '' : 'none';
+      });
+    });
+  }
+  var selAll = document.getElementById('mtStaffSelectAll');
+  if (selAll) {
+    selAll.addEventListener('change', function() {
+      var on = this.checked;
+      modal.querySelectorAll('.mt-staff-row').forEach(function(row) {
+        if (row.style.display === 'none') return;
+        var cb = row.querySelector('.mt-staff-cb');
+        if (cb) cb.checked = on;
+      });
+    });
+  }
+  document.getElementById('bulkMultiTrackForm').addEventListener('submit', function(e) {
+    var any = modal.querySelectorAll('.mt-staff-cb:checked').length;
+    if (!any) { e.preventDefault(); alert('Please select at least one staff member.'); }
+  });
+})();
 <% } %>
 </script>
 

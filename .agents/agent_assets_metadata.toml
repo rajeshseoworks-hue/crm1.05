@@ -36,3 +36,9 @@ id = "08Fi55oH9AhRBHpxlPSLC"
 uri = "file://artifacts/crm/public/LeadsLMS-v1.0.1.zip"
 type = "unspecified"
 title = "LeadsLMS v1.0.1 — CSV Export + Filter Persistence"
+
+[[outputs]]
+id = "xVFaIwdU1b-nN6j7pHSMp"
+uri = "file://artifacts/crm/public/LeadsLMS-v1.0.2.zip"
+type = "unspecified"
+title = "LeadsLMS v1.0.2 — Bulk Multi-Staff Tracks + Mobile Fix"

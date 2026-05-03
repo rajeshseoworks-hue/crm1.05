@@ -165,6 +165,25 @@
     .lead-card-mobile .lead-actions { display: flex; gap: .5rem; margin-top: .75rem; flex-wrap: wrap; }
     .lead-card-mobile .lead-actions .btn { font-size: .85rem; padding: .4rem .7rem; min-height: 44px; display: inline-flex; align-items: center; }
 
+    /* v1.0.2 — make bulk-select checkboxes clearly visible & tappable on mobile portrait */
+    @media (max-width: 991px) {
+      .lead-card-mobile .lead-checkbox {
+        width: 1.35rem; height: 1.35rem; margin-top: .15rem; flex-shrink: 0;
+        border: 2px solid var(--primary, #2563eb); cursor: pointer;
+      }
+      .lead-card-mobile .lead-checkbox:checked {
+        background-color: var(--primary, #2563eb); border-color: var(--primary, #2563eb);
+      }
+      /* Sticky bulk action bar so it stays visible while scrolling on mobile */
+      .bulk-action-bar {
+        position: sticky; top: var(--topbar-height, 56px); z-index: 1020;
+        box-shadow: 0 2px 8px rgba(0,0,0,.08);
+      }
+      .bulk-action-bar .form-select-sm,
+      .bulk-action-bar .btn { min-height: 40px; }
+      .bulk-action-bar #bulkActionSelect { min-width: 160px !important; }
+    }
+
     .detail-label { display: block; color: #94a3b8; font-size: .82rem; font-weight: 500; margin-bottom: 2px; text-transform: uppercase; letter-spacing: .03em; }
     @media (max-width: 991px) {
       .detail-label { font-size: .78rem; }

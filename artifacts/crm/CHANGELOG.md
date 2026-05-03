@@ -4,6 +4,37 @@ All notable changes to LeadsLMS are listed here. The latest version is at the to
 
 ---
 
+## v1.0.2 — 2026-05-03
+
+**Bulk Multi-Staff Tracks + mobile portrait bulk-select fix.**
+
+### New
+- **Bulk Multi-Staff Tracks** — share many leads at once with one or more staff in two clicks
+  - Tick leads in the list → bulk action **"Create Multi-Staff Tracks"** → choose staff → **Share & Create Tracks**
+  - Each (lead × staff) pair becomes an **independent fresh track** — new staff start clean: no old remarks, no old follow-up history, no old activity timeline visible to them
+  - Original primary owner of the lead is **never changed**
+  - Duplicate-safe: if the lead is already shared with that staff, it is skipped
+  - Result toast shows: created / skipped / failed counts
+  - Staff search box and "Select all visible" inside the modal
+- **Mobile portrait bulk-select** — large, tappable checkbox at top-left of every lead card; bulk action bar now sticks at the top of the screen on mobile so it never gets lost while scrolling
+
+### Fixed
+- Mobile portrait view: bulk checkbox was nearly invisible/un-tappable — now `1.35rem` square with primary-blue border and clearly visible at top-left of every card
+- All bulk actions (Assign, Status, Export CSV, Multi-Staff Tracks, Delete) now usable from mobile portrait without rotating the phone
+
+### Permissions
+- Bulk Multi-Staff Tracks honours existing role rules:
+  - **Admin** — share any leads with any active staff/manager
+  - **Manager** — only with staff in their team; only leads in their scope
+  - **Staff** — bulk actions remain disabled (no change)
+- Lead IDs and staff IDs are re-validated on the server; spoofing IDs in the form does not bypass scope
+
+### Database
+- **No schema changes.** Reuses the existing `lead_staff_tracks` table that already powers single-lead Multi-Staff Tracks
+- **No migrations to run** for this version
+
+---
+
 ## v1.0.1 — 2026-05-03
 
 **Lead list improvements: CSV export and filter persistence.**

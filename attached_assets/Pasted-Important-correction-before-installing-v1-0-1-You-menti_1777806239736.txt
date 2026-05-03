@@ -1,0 +1,175 @@
+Important correction before installing v1.0.1:
+
+You mentioned “Backup first from System Tools”, but backup/update system is not installed in my live CRM yet. I will update everything together later. So please revise the installation process for Hostinger where I cannot use CRM backup panel yet.
+
+Also, my Hostinger shared hosting does not have a manual Node.js restart button. I can only redeploy/re-upload the app. So provide a safe manual backup + redeploy process without risking old live data.
+
+VERY IMPORTANT:
+- My CRM is live.
+- Sales team is using it.
+- Database has real leads.
+- Do not reset DB.
+- Do not run seed data.
+- Do not overwrite `.env`.
+- Do not change existing database connection.
+- No data loss risk should be taken.
+
+PART 1: SAFE HOSTINGER UPDATE PROCESS WITHOUT CRM BACKUP PANEL
+
+Please give me revised deployment instructions:
+
+1. How to manually backup MySQL database from Hostinger/phpMyAdmin before update.
+2. How to backup current project files before replacing files.
+3. Which exact files/folders to upload from v1.0.1/v1.0.2.
+4. Which files not to overwrite:
+   - `.env`
+   - uploads folder
+   - public uploaded files
+   - any user data folder
+   - current database config if environment-specific
+5. How to redeploy the app on Hostinger shared hosting if there is no Node restart button.
+6. How to test after deployment.
+7. How to rollback by restoring old files + old MySQL backup.
+
+Do not write “use System Tools backup” until that module is already installed.
+
+PART 2: NEW UPDATE REQUIRED — BULK MULTI-STAFF TRACK ASSIGN
+
+Current system already has “Multi-Staff Tracks” on individual lead detail page. It allows sharing one lead with additional staff, and each staff gets an independent follow-up track starting fresh.
+
+Now I need the same feature in bulk for selected leads from the Leads list.
+
+Current requirement:
+When I filter leads, for example:
+- Status = Not Interested
+- Project = Green Villa 2
+- Assigned To = Dev Kumar
+
+Then I select 17 leads and want to share/create fresh tracks for another user or multiple users in bulk.
+
+Add new bulk action:
+- Share as Fresh Track
+or
+- Create Multi-Staff Tracks
+
+Flow:
+1. User selects multiple leads from Leads list.
+2. In bulk action dropdown, add:
+   “Create Multi-Staff Tracks”
+3. After selecting this action and clicking Apply, show a modal.
+4. Modal should show staff checkbox list, same as existing individual Multi-Staff Tracks section.
+5. Admin/Manager selects one or more staff.
+6. Click “Share & Create Tracks”.
+7. System creates independent fresh follow-up tracks for each selected lead and selected staff.
+
+Very important behavior:
+- The original lead should remain with original primary assigned staff.
+- New staff should receive their own independent track.
+- For new staff, the lead should appear like a fresh lead/work item.
+- Old activity timeline/old remarks of the original staff should NOT be shown to the new staff in their track.
+- New staff should start with clean track:
+  - fresh status
+  - no old notes/remarks visible
+  - no old follow-up history visible
+  - new assigned/tracked date
+- Admin can still see overall master lead and all tracks if existing system supports this.
+- Do not duplicate mobile/name unnecessarily unless current multi-track architecture requires it.
+- Prefer using existing multi-staff track logic and tables. Do not create a totally separate duplicate system if existing architecture already supports tracks.
+
+Duplicate prevention:
+1. If a selected lead is already shared with the selected staff, do not create duplicate track.
+2. Show summary:
+   - Total selected leads
+   - Tracks created
+   - Already existing skipped
+   - Failed count if any
+
+Permissions:
+1. Super Admin can create tracks for any selected leads.
+2. Manager can create tracks only for leads under their allowed project/team.
+3. Staff should not bulk-share unless existing permission allows it.
+4. Backend must validate lead IDs and staff IDs. Do not rely on frontend only.
+
+PART 3: MOBILE ISSUE — BULK SELECT CHECKBOX NOT VISIBLE
+
+Currently multi-select checkbox/bulk action is visible on laptop/desktop.
+On mobile portrait mode, checkboxes are not visible.
+If mobile is rotated to landscape, checkboxes appear.
+
+Fix mobile responsive layout.
+
+Requirement:
+1. On mobile portrait view, user must be able to select leads.
+2. Show checkbox clearly on each lead row/card.
+3. Show selected count and bulk action bar on mobile.
+4. Bulk actions should work on mobile:
+   - Assign To
+   - Change Status
+   - Delete
+   - Export CSV
+   - Create Multi-Staff Tracks
+5. Do not force user to rotate phone.
+6. If current table becomes horizontal scroll on mobile, keep checkbox sticky/visible on left.
+7. Better option: on mobile, convert lead list into mobile cards with checkbox at top-left of each card.
+8. Keep UI clean and easy for sales team.
+
+PART 4: VERSIONING
+
+Please package this as next version:
+- v1.0.2
+
+Update:
+- src/version.js
+- CHANGELOG.md
+
+PART 5: FINAL OUTPUT REQUIRED
+
+After implementation, provide:
+
+1. Exact files created.
+2. Exact files modified.
+3. Database changes, if any.
+4. Whether migration is needed or not.
+5. Exact Hostinger upload paths.
+6. Files/folders NOT to overwrite.
+7. Manual MySQL backup steps from Hostinger/phpMyAdmin.
+8. Redeploy steps for Hostinger shared hosting without Node restart button.
+9. Rollback steps.
+10. Testing checklist.
+
+Testing checklist must include:
+
+Test 1:
+- Filter Status = Not Interested + Project = Green Villa 2 + Assigned To = Dev Kumar
+- Select 5 leads
+- Bulk action → Create Multi-Staff Tracks
+- Select Pratyaaksh
+- Confirm 5 fresh tracks are created
+
+Test 2:
+- Login as Pratyaaksh
+- Confirm those leads appear in his lead list
+- Confirm old Dev Kumar remarks/activity are not visible
+- Confirm lead behaves like fresh lead for Pratyaaksh
+
+Test 3:
+- Repeat same bulk share again
+- Confirm duplicate tracks are skipped
+
+Test 4:
+- Mobile portrait view
+- Confirm checkbox is visible
+- Select 2 leads
+- Run Export CSV
+- Confirm it works
+
+Test 5:
+- Mobile portrait view
+- Select 2 leads
+- Create Multi-Staff Tracks
+- Confirm modal and action work properly
+
+Most important:
+Do not risk live data.
+Do not depend on the new backup panel because it is not installed yet.
+Give manual Hostinger backup and rollback instructions.
