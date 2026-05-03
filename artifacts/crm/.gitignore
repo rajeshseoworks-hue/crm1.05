@@ -1,0 +1,9 @@
+node_modules/
+.env
+.env.local
+backups/
+*.log
+.DS_Store
+public/*.zip
+public/*.tar.gz
+tmp/

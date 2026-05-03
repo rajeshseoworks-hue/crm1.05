@@ -219,6 +219,7 @@
       <% if (user && user.role === 'admin') { %>
       <a href="/reports/admin" class="nav-link <%= (title && title.includes('Reports')) ? 'active' : '' %>"><i class="bi bi-clipboard-data-fill"></i> Reports</a>
       <a href="/reports/team" class="nav-link <%= (title && title.includes('Team')) ? 'active' : '' %>"><i class="bi bi-people-fill"></i> Team Reports</a>
+      <a href="/admin/system" class="nav-link <%= (title === 'System Tools') ? 'active' : '' %>"><i class="bi bi-tools" style="color:#f59e0b;"></i> System Tools</a>
       <% } %>
     </nav>
     <div class="sidebar-footer">
@@ -229,6 +230,9 @@
         <a href="#" id="pwaInstallBtn" class="nav-link" style="display:none; color:#10b981;" onclick="pwaInstall();return false;"><i class="bi bi-download"></i> Install App</a>
         <a href="#" id="notifBtn" class="nav-link" onclick="toggleNotifications();return false;" style="display:none;"><i class="bi bi-bell-fill" id="notifIcon"></i> <span id="notifLabel">Enable Reminders</span></a>
         <a href="/auth/logout" class="nav-link" style="color:#f87171;"><i class="bi bi-box-arrow-right"></i> Logout</a>
+        <div class="text-center" style="font-size:.65rem; color:#64748b; margin-top:.5rem; padding-top:.5rem; border-top:1px solid rgba(255,255,255,.05);">
+          LeadsLMS v<%= (typeof appVersion !== 'undefined' ? appVersion : '1.0.0') %>
+        </div>
       <% } %>
     </div>
   </div>

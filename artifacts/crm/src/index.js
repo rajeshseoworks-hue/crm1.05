@@ -393,6 +393,24 @@ async function startup() {
     // Non-fatal — continue startup
   }
 
+  // 5c2. Run versioned migrations from /migrations folder (system_migrations, etc.)
+  try {
+    const { runPendingMigrations, getPendingMigrations } = require('./db/migrate');
+    const pending = await getPendingMigrations();
+    if (pending.length > 0) {
+      console.log(`[STARTUP] Running ${pending.length} pending versioned migration(s)...`);
+      const results = await runPendingMigrations('system-startup');
+      const ok = results.filter(r => r.status === 'success').length;
+      const failed = results.filter(r => r.status === 'failed');
+      console.log(`[STARTUP] Versioned migrations: ${ok} applied, ${failed.length} failed.`);
+      if (failed.length) console.error('[STARTUP] First failure:', failed[0]);
+    } else {
+      console.log('[STARTUP] No pending versioned migrations.');
+    }
+  } catch (err) {
+    console.error('[STARTUP] Versioned migration warning:', err.message);
+  }
+
   // 5d. Seed default integration sources
   try {
     const integrationSources = ['Facebook Lead Ads', '99acres', 'MagicBricks', 'Housing', 'WhatsApp Business API'];

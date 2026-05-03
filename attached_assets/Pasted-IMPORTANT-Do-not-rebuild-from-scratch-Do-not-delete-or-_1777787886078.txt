@@ -1,0 +1,174 @@
+IMPORTANT:
+Do not rebuild from scratch.
+Do not delete or reset existing database.
+Do not change existing working features unless required.
+First inspect the current project structure, database connection, schema, deployment setup, and code flow.
+
+My main requirement is to add a safe update, backup, restore, and rollback system.
+
+GOAL 1: EASY UPDATE SYSTEM
+Currently future updates are risky because I do not know which files to replace. I want a professional update system similar to commercial CRM software where future updates can be applied safely.
+
+Please create:
+1. A clear versioning system for the CRM.
+   - Add app version number, for example v1.0.0.
+   - Show current CRM version in Super Admin dashboard or footer.
+   - Maintain a changelog file.
+
+2. Update package structure.
+   - Create a folder structure for future update patches.
+   - Each update should mention:
+     - version number
+     - files changed
+     - database changes if any
+     - rollback notes
+
+3. Database migration system.
+   - Never manually edit production database directly.
+   - Create migration files for database changes.
+   - Each migration should run only once.
+   - Store executed migration records in a database table like `system_migrations`.
+   - On future deployment, system should check pending migrations and run them safely.
+
+4. Safe update instructions.
+   - Create a file named `UPDATE_GUIDE.md`.
+   - Explain in simple non-technical language:
+     - which files to upload/replace
+     - how to run update
+     - how to check version
+     - how to confirm database migration success
+     - what to do if update fails
+
+GOAL 2: DATABASE BACKUP SYSTEM
+Add a database backup system inside Super Admin panel.
+
+Requirements:
+1. Super Admin can create full database backup manually.
+2. Backup should include all CRM data:
+   - leads
+   - users/team
+   - projects
+   - lead notes
+   - follow-ups
+   - statuses
+   - sources
+   - custom fields
+   - settings
+   - WhatsApp templates
+   - all important tables
+
+3. Backup file should be downloadable as `.sql` or compressed `.zip`.
+4. Backup file should have date/time in filename.
+   Example:
+   `leadslms_backup_2026-05-03_11-30.sql`
+
+5. Add backup history table/page:
+   - backup date
+   - file name
+   - file size
+   - created by
+   - download button
+   - delete old backup button
+
+6. Backup files should be stored safely in a protected server folder.
+   They should not be publicly accessible by direct URL.
+
+GOAL 3: RESTORE SYSTEM
+Add a restore option for Super Admin.
+
+Requirements:
+1. Super Admin can upload/select a previous backup file.
+2. Before restore, system must show warning:
+   “Restoring backup will replace current database data. Please create a fresh backup before restore.”
+3. Add option:
+   - Create fresh backup before restore
+   - Continue restore
+4. Restore should import database safely.
+5. After restore, system should show success/failure message.
+6. Restore action should be logged.
+
+GOAL 4: ROLLBACK SYSTEM
+Create a simple rollback mechanism for failed updates.
+
+Requirements:
+1. Before every update/migration, system should automatically create database backup.
+2. Keep previous version information.
+3. If update fails, admin should be able to:
+   - restore previous database backup
+   - see which files were changed in that update
+4. Create `ROLLBACK_GUIDE.md` in simple language.
+
+GOAL 5: SECURITY
+Backup and restore are sensitive. Add proper protection.
+
+Requirements:
+1. Only Super Admin can access backup, restore, migration, and update pages.
+2. Normal staff or manager must not access these routes.
+3. Add CSRF/security protection where applicable.
+4. Backup download should require login + Super Admin permission.
+5. Do not expose DB password or `.env` file.
+
+GOAL 6: SYSTEM HEALTH PAGE
+Create a Super Admin page called “System Tools” or “Maintenance”.
+
+It should show:
+1. Current CRM version
+2. Database connection status
+3. Last backup date
+4. Total backups
+5. Pending migrations
+6. Server storage info if possible
+7. Buttons:
+   - Create Backup
+   - Download Latest Backup
+   - Restore Backup
+   - Run Pending Migrations
+   - View Changelog
+
+GOAL 7: HOSTINGER DEPLOYMENT FRIENDLY
+This CRM is hosted on Hostinger with Node.js and MySQL. Make everything suitable for shared hosting / Hostinger environment.
+
+Please avoid complex DevOps tools like Docker unless already used.
+Keep it simple:
+- Node.js app
+- MySQL database
+- file upload/replace based update process
+- migration runner script
+- backup/restore through Super Admin panel
+
+GOAL 8: DOCUMENTATION
+Create complete layman-friendly documentation:
+
+1. `BACKUP_RESTORE_GUIDE.md`
+2. `UPDATE_GUIDE.md`
+3. `ROLLBACK_GUIDE.md`
+4. `DEPLOYMENT_SAFETY_CHECKLIST.md`
+
+The guide should be written for a non-technical owner.
+
+GOAL 9: DO NOT BREAK CURRENT CRM
+Before making changes:
+1. Review current routes, database schema, authentication, user roles, and admin dashboard.
+2. Make minimum required changes.
+3. Preserve existing live data.
+4. Do not rename existing tables unless absolutely necessary.
+5. Do not remove existing features.
+6. Test login, dashboard, lead list, project overview, follow-up section, user/team section after changes.
+
+FINAL OUTPUT REQUIRED FROM YOU:
+After implementation, provide:
+
+1. List of all files created.
+2. List of all files modified.
+3. Database tables added.
+4. Exact server paths where files need to be uploaded/replaced.
+5. Step-by-step Hostinger update instructions.
+6. How to create backup.
+7. How to restore backup.
+8. How to rollback after failed update.
+9. Any `.env` variables added.
+10. Testing checklist.
+
+Very important:
+This CRM is already live and used by my team. Data safety is the highest priority.
+Before any database change, create backup first.

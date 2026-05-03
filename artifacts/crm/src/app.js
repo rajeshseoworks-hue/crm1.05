@@ -24,6 +24,7 @@ const integrationsRoutes = require('./routes/integrations');
 const webhooksRoutes = require('./routes/webhooks');
 const pushRoutes = require('./routes/push');
 const leaderboardRoutes = require('./routes/leaderboard');
+const adminToolsRoutes = require('./routes/admin-tools');
 
 const app = express();
 
@@ -124,10 +125,12 @@ app.use(session({
 
 app.use(flash());
 
+const appVersionInfo = require('./version');
 app.use((req, res, next) => {
   res.locals.user = req.session.user || null;
   res.locals.success = req.flash('success');
   res.locals.error = req.flash('error');
+  res.locals.appVersion = appVersionInfo.version;
   next();
 });
 
@@ -200,6 +203,7 @@ app.use('/wa-templates', waTemplatesRoutes);
 app.use('/integrations', integrationsRoutes);
 app.use('/push', pushRoutes);
 app.use('/leaderboard', leaderboardRoutes);
+app.use('/admin/system', adminToolsRoutes);
 
 app.use((req, res) => {
   res.status(404).render('error', { title: 'Page Not Found', message: 'The page you requested does not exist.', code: 404 });

@@ -24,3 +24,9 @@ id = "mgYl7cvrLzBON3w4TDujn"
 uri = "file://artifacts/crm/public/FinalVersion-0.1.zip"
 type = "unspecified"
 title = "FinalVersion-0.1 — LeadsLMS (Clean Package)"
+
+[[outputs]]
+id = "ovboU6oMYlhydpkYbGXsY"
+uri = "file://artifacts/crm/public/LeadsLMS-v1.0.0.zip"
+type = "unspecified"
+title = "LeadsLMS v1.0.0 — Full Release with Backup/Restore/Update System"
