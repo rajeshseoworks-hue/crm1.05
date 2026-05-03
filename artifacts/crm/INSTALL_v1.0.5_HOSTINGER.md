@@ -2,151 +2,142 @@
 
 **Release:** "Remember me" actually works — login persists for 30 days, survives every server restart, and only ends on logout or password change.
 **Date:** 2026-05-03
-**Risk level:** Low — small code change, **no database changes**, but **`npm install` IS required** this time (one new package).
+**Risk level:** Low — small code change, **no database changes**.
+**For your hosting setup:** Hostinger Managed Node.js (the panel with "Settings and redeploy" button + zip upload). No SSH needed. No File Manager extraction. No `npm install` button needed — your `app.js` will install the new package automatically on first start.
 
 ---
 
-## ⚠️ CRITICAL — Where your app actually lives
-
-Your Hostinger account has TWO folders at the root. Make sure you upload to the RIGHT one.
+## Your panel — what I'm seeing in your screenshots
 
 ```
-/home/u986589791/
-│
-├── public_html/         ❌ DO NOT TOUCH — this is the reverse-proxy layer
-│   ├── .builds/         (Hostinger-managed build configs + logs)
-│   └── .htaccess        (proxy rules to the Node app)
-│
-├── nodejs/              ✅ THIS is your LeadsLMS app — upload here
-│   ├── src/             (all routes, views, db helpers)
-│   ├── public/          (static assets + uploads)
-│   ├── node_modules/    (installed packages — DO NOT delete)
-│   ├── tmp/             (temp uploads — DO NOT delete; v1.0.5 also stores sessions here)
-│   ├── schema.sql
-│   ├── schema_pg.sql
-│   ├── stderr.log       (don't worry about this file)
-│   └── README.md
-│
-└── DO_NOT_UPLOAD_HERE   ⚠️ This marker file is here for a reason — never extract zips at root
+Dashboard tile                       Settings & redeploy page
+─────────────────────────            ──────────────────────────
+leadslms.in                          Drag & drop / Upload (.zip, .tar.gz, .tgz)
+[Settings and redeploy] ←─ click     Build configuration
+[All deployments]                      Framework preset: Express ✅ (don't change)
+                                       Node version:      20.x    ✅ (don't change)
+                                       Root directory:    ./      ✅ (don't change)
+                                     Build and output settings
+                                       Package manager: npm       ✅ (don't change)
+                                       Entry file:      app.js    ✅ (don't change)
+                                     Environment Variables
+                                       NODE_ENV, PORT, APP_URL, DB_*, VAPID_*, SESSION_SECRET
+                                       (all already set — don't touch)
+                                     [Save and redeploy] ←─ click after upload
 ```
 
-**Golden rule:** every step below happens **inside `/nodejs/`**. Never inside `public_html/`. Never at the account root.
+**Golden rule:** Do **not** change Build configuration, Package manager, Entry file, or Environment Variables. They are already correct. The only thing you change is the uploaded zip file.
 
 ---
 
 ## STEP 1 — MANDATORY: Backup the database (phpMyAdmin)
 
-Even though this release does **not** touch the database, take a backup before every release. 30 seconds of insurance.
+30 seconds of insurance even though this release does not touch the database.
 
-1. Hostinger **hPanel** → **Databases** → **phpMyAdmin** → open the LeadsLMS database
+1. hPanel → **Databases** → **phpMyAdmin** → open `u986589791_leadlmsd`
 2. Click your database name in the left sidebar
 3. Top menu → **Export** → Format: **SQL** → click **Go**
-4. Save the downloaded file as `leadslms-backup-pre-v1.0.5-YYYY-MM-DD.sql`
+4. Save the file as `leadslms-backup-pre-v1.0.5.sql`
 
 > Do NOT skip. Even read-only releases benefit from a fresh backup.
 
 ---
 
-## STEP 2 — Backup the current `nodejs/` folder
+## STEP 2 — Confirm your current deployment is your rollback point
 
-In Hostinger **File Manager**:
-
-1. Navigate to `/home/u986589791/`
-2. Right-click the **`nodejs`** folder → **Compress**
-3. Name it `nodejs-backup-pre-v1.0.5.zip`
-4. Wait for compression to finish, then download the zip to your computer
-
-> If you cannot Compress (folder too large), instead make a copy: right-click → **Copy** → paste in same place → rename copy to `nodejs-backup-pre-v1.0.5`.
+1. Hostinger dashboard → **leadslms.in** → click **All deployments** (purple button on the "Last deployment" card)
+2. You will see your current zip listed (e.g. `FinalVersion-0.1.zip` or your latest)
+3. **Leave it alone.** That's your one-click rollback if v1.0.5 misbehaves.
 
 ---
 
-## STEP 3 — Upload `LeadsLMS-v1.0.5.zip` INTO the `nodejs/` folder
+## STEP 3 — Upload the v1.0.5 zip and redeploy
 
-1. Download `LeadsLMS-v1.0.5.zip` from the chat
-2. In **File Manager**, **DOUBLE-CLICK INTO the `nodejs/` folder** so the breadcrumb shows `nodejs`
-3. Click **Upload** (top-right) → select `LeadsLMS-v1.0.5.zip` → wait for upload
-4. Right-click `LeadsLMS-v1.0.5.zip` → **Extract**
-5. When asked **"Files already exist — overwrite?"** → click **Yes / Overwrite All**
-6. After extraction completes, **delete `LeadsLMS-v1.0.5.zip`** from `nodejs/`
+1. Hostinger dashboard → **leadslms.in** → click **Settings and redeploy** (top-right gear button)
+2. At the **top of the page** you'll see a dashed box: *"Drag & drop or upload supported files: .zip, .tar.gz, .tgz"*
+3. Click the purple **Upload** button → select **`LeadsLMS-v1.0.5.zip`** from your computer
+4. Wait until the upload bar reaches 100%
+5. **Do NOT change** Build configuration, Package manager (npm), Entry file (`app.js`), or any Environment Variable. Just leave them as-is.
+6. Scroll all the way to the bottom → click **Save and redeploy**
 
-> **The zip will NEVER overwrite these — they are not inside the zip:**
-> - `.env` (your Hostinger DB password + secrets)
-> - `node_modules/` (already-installed packages)
-> - `tmp/` (active temp uploads + your live login sessions)
-> - `public/uploads/` (lead attachments)
-> - `stderr.log`, your `backups/` folder (if any)
+Hostinger will now:
+- Extract your zip into the app folder
+- Restart the Node app
+- Your app's `app.js` will detect that `session-file-store` is missing and **automatically run `npm install`** for you (you'll see "Installing / updating dependencies..." in the logs)
+- Once install finishes, the CRM starts up
 
----
-
-## STEP 4 — ⚠️ REQUIRED THIS RELEASE: Install the new package
-
-v1.0.5 adds **one** new dependency: `session-file-store` (the thing that makes login survive restarts).
-
-### Option A — Hostinger Node.js panel (recommended, easiest)
-
-1. Hostinger hPanel → **Advanced** → **Node.js**
-2. Find the LeadsLMS app row → click **Manage** (or the app name)
-3. Scroll to **"Run NPM Install"** button → click it
-4. Wait until the panel shows **"Install complete"** (usually 30–90 seconds)
-
-### Option B — SSH terminal (only if Option A is unavailable)
-
-```bash
-cd /home/u986589791/nodejs
-npm install --omit=dev
-```
-
-> If you see warnings about deprecated packages, that's fine — only **errors** matter.
+This whole process takes about **2–4 minutes** the first time (because of the dependency install). Subsequent restarts will be instant.
 
 ---
 
-## STEP 5 — Restart the Node.js app
+## STEP 4 — Watch the deployment finish
 
-1. Hostinger hPanel → **Advanced** → **Node.js**
-2. Find the LeadsLMS app row
-3. Click **Restart App** (or **Stop** then **Start**)
-4. Wait ~10 seconds
-
-If the panel asks for a startup file, it should already be set to `src/index.js` — leave it alone.
-
-> **One-time effect of this restart:** every currently-logged-in user will need to log in once more (because old in-memory sessions are gone). After that, they'll stay logged in for 30 days even across future restarts.
-
----
-
-## STEP 6 — Verify it's live
-
-Open your CRM in a browser:
-
-1. Footer should display **v1.0.5** (bottom of every page)
-2. Login as **Admin**, tick **Remember me for 30 days**, click **Login**
-3. Open the browser developer tools → **Application → Cookies** → check the `sid` cookie:
-   - Its **Expires** column should show a date roughly **30 days from today**
-4. Close the browser completely. Reopen and visit the CRM — you should land on the dashboard, **not** the login page.
-5. (Optional but recommended) From hPanel → Node.js → **Restart App** once more. Refresh the CRM page in your browser. **You should still be logged in.** ← This is the real test of the fix.
-
-If anything looks wrong → jump to **Rollback** at the bottom.
+1. After clicking **Save and redeploy**, you go back to the dashboard
+2. The "Last deployment" card will show **State: In progress** with a spinner
+3. Wait until it shows **State: Completed** (green tick)
+4. If you click the **Logs: collected** link, the very first lines should look like:
+   ```
+   ╔══════════════════════════════════════════════════════════╗
+   ║       Installing / updating dependencies...             ║
+   ║       Trigger: missing package "session-file-store    " ║
+   ╚══════════════════════════════════════════════════════════╝
+   ...
+   added 1 package
+   ╔══════════════════════════════════════════════════════════╗
+   ║                 LeadsLMS — Starting Up                  ║
+   ╚══════════════════════════════════════════════════════════╝
+   ```
+   That confirms the new package was installed and the app started cleanly.
 
 ---
 
-## STEP 7 — Test the password-change auto-logout
+## STEP 5 — Verify v1.0.5 is live
 
-1. Login as Admin in **Browser A**
-2. Login as the same Admin in **Browser B** (or a private window)
+1. Open https://leadslms.in/auth/login in your browser
+2. Footer should display **v1.0.5** (bottom of every page)
+3. Tick **Remember me for 30 days**, log in as admin
+4. Open browser developer tools → **Application → Cookies → leadslms.in**
+   - Find the `sid` cookie → its **Expires** column should show ~30 days from today
+5. Close the browser **completely** → reopen → visit https://leadslms.in → you should land on the dashboard, **not** the login page
+
+### The real test of the fix
+6. Hostinger dashboard → click the **Restart** dropdown next to the green "Running" badge → confirm
+7. Wait ~10 seconds, then **refresh the CRM tab in your browser**
+8. **You should still be logged in.** Before v1.0.5, this restart would have logged everyone out instantly. That bug is now gone.
+
+---
+
+## STEP 6 — (Optional but recommended) Test password-change auto-logout
+
+1. Login as Admin in **Browser A** (e.g. Chrome)
+2. Login as the same Admin in **Browser B** (e.g. Firefox or a private window)
 3. In Browser A → Settings → change Admin's password and save
-4. In Browser B → click any link (e.g. Leads) → you should be **automatically redirected to login** within ~60 seconds
+4. In Browser B → click any link → you should be **automatically redirected to login** within ~60 seconds
 
-> This means: when you reset a staff member's password, all their old sessions on every device die automatically. No need to ask them to log out manually.
+This means: when you reset a staff member's password, all their old sessions on every device die automatically. No need to ask them to log out manually anywhere.
 
 ---
 
-## What this release actually changes
+## ROLLBACK — if v1.0.5 looks broken
 
-**Files updated inside `nodejs/`** (these are the only things the zip will overwrite):
+This is the easiest part of using your managed panel:
 
-| File | What changed |
+1. Hostinger dashboard → **leadslms.in** → **All deployments**
+2. Find your previous working zip (e.g. `FinalVersion-0.1.zip` or `LeadsLMS-v1.0.4.zip`)
+3. Click **Redeploy this version** (or the three-dot menu → Redeploy)
+4. Wait 90 seconds for State: Completed
+5. Footer will show v1.0.4 again
+6. **You do NOT need to restore the database** — no schema or data changed in this release.
+
+---
+
+## What this release changes
+
+| File inside the zip | What changed |
 |---|---|
-| `src/app.js` | Added persistent file session store + rolling expiry + password-change session check |
-| `src/routes/auth.js` | Login always issues a 30-day session; tags session with password fingerprint |
+| `app.js` (root) | Smarter dependency check — auto-installs any new package on first restart |
+| `src/app.js` | Persistent file-based session store + rolling expiry + password-change session check |
+| `src/routes/auth.js` | Login issues a 30-day session; tags it with a password fingerprint |
 | `src/version.js` | Bumped to `1.0.5` |
 | `package.json` / `package-lock.json` | Added `session-file-store` dependency |
 | `CHANGELOG.md` | Added v1.0.5 entry |
@@ -154,30 +145,22 @@ If anything looks wrong → jump to **Rollback** at the bottom.
 
 Everything else (leads, reports, leaderboard, custom fields, Facebook integration, Meta CAPI, import flow) is **untouched**.
 
+The zip never overwrites these (they are not inside it):
+- `node_modules/` (already installed packages — Hostinger keeps them)
+- `tmp/` (active temp uploads + the new sessions folder)
+- `public/uploads/` (lead attachments)
+- Your environment variables (those live in the panel, not in the zip)
+
 ---
 
 ## How the fix works (for transparency)
 
 | Before v1.0.5 | After v1.0.5 |
 |---|---|
-| Sessions lived in server RAM only | Sessions saved to `nodejs/tmp/sessions/*.json` on disk |
+| Sessions lived in server RAM only | Sessions saved to `tmp/sessions/*.json` on disk |
 | Every Node restart = everyone logged out | Restart only loses ~1 second of new requests; everyone stays logged in |
 | Cookie expired strictly 8h or 30d after login | Cookie refreshes on every request — active users effectively never expire |
 | Password change left old sessions valid | Old sessions die on next request anywhere |
-
-The session files in `tmp/sessions/` are tiny (~300 bytes each) and self-clean every hour. Don't manually delete them — that would log everyone out.
-
----
-
-## ROLLBACK — only if v1.0.5 looks broken
-
-1. Hostinger File Manager → navigate to `/home/u986589791/`
-2. Right-click `nodejs-backup-pre-v1.0.5.zip` → **Extract** into the SAME folder (`/home/u986589791/`)
-3. When asked to overwrite the `nodejs/` folder → **Yes / Overwrite All**
-4. hPanel → Node.js → **Restart App**
-5. Footer should now show v1.0.4 again
-
-> **You do NOT need to restore the database** for v1.0.5 rollback — no schema or data changed in this release.
 
 ---
 
@@ -185,21 +168,18 @@ The session files in `tmp/sessions/` are tiny (~300 bytes each) and self-clean e
 
 | ❌ Don't | ✅ Do |
 |---|---|
-| Skip the `npm install` step | v1.0.5 NEEDS it — one new package was added |
-| Upload zip to `/home/u986589791/` (account root) | Upload INTO `nodejs/` folder |
-| Upload zip to `public_html/` | Upload INTO `nodejs/` folder |
-| Delete `tmp/sessions/` while app is running | Leave it — that folder IS your active logins |
-| Touch the `DO_NOT_UPLOAD_HERE` marker | Leave it where it is |
-| Edit `public_html/.htaccess` | Don't touch — it's the proxy config |
-| Delete `node_modules/` "to be safe" | Leave it — `npm install` will only add the missing package |
-| Delete `.env` | Never — it has your DB password |
-| Delete `public/uploads/` | Never — those are lead attachments |
+| Change "Entry file" away from `app.js` | Leave it as `app.js` — the zip's `app.js` is the bootstrap |
+| Change "Framework preset" or "Node version" | Leave them at Express / 20.x |
+| Edit any Environment Variable on this upload | Leave them all as-is — none change in v1.0.5 |
+| Delete or modify the previous deployment | Keep it — that's your rollback |
+| Try to use SSH or File Manager | Not needed for this hosting type |
+| Re-upload the zip if "Save and redeploy" looks slow | Wait 4 minutes — first start installs the new package |
 
 ---
 
 ## If something goes wrong
 
-1. Check `nodejs/stderr.log` (newest lines at the bottom) — it shows the Node app's last error
-2. Hostinger hPanel → Node.js → **View Logs**
-3. If you see `Error: Cannot find module 'session-file-store'` → you missed STEP 4. Run npm install and restart.
-4. Worst case → follow Rollback above. You'll be back on v1.0.4 in 60 seconds.
+1. Click **Logs: collected** on the dashboard "Last deployment" card
+2. Look for the line starting with `Error:` or `Cannot find module`
+3. If you see `Cannot find module 'session-file-store'` → click **Restart** once. Our `app.js` bootstrap will install it on the second start.
+4. If it still fails after a second restart → use the Rollback steps above. You'll be back on v1.0.4 in 90 seconds, and you can send me the log lines so I can fix and ship v1.0.6.

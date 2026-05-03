@@ -13,12 +13,34 @@ const fs   = require('fs');
 const APP_DIR = __dirname;
 const NM_PATH = path.join(APP_DIR, 'node_modules');
 
-// ── Step 1: Auto-install dependencies if node_modules is missing ─────────────
-if (!fs.existsSync(NM_PATH) || !fs.existsSync(path.join(NM_PATH, 'express'))) {
+// ── Step 1: Auto-install dependencies if any declared dep is missing ─────────
+// v1.0.5 — Smarter check: scans every package listed in package.json against
+// node_modules. This catches the case where an older deployment exists and a
+// new release adds a new dependency (e.g. session-file-store in v1.0.5).
+let needInstall = !fs.existsSync(NM_PATH);
+let missingDep = null;
+if (!needInstall) {
+  try {
+    const pkg = require('./package.json');
+    const declared = Object.keys(pkg.dependencies || {});
+    for (const dep of declared) {
+      if (!fs.existsSync(path.join(NM_PATH, dep))) {
+        needInstall = true;
+        missingDep = dep;
+        break;
+      }
+    }
+  } catch (_) { needInstall = true; }
+}
+
+if (needInstall) {
   console.log('');
   console.log('╔══════════════════════════════════════════════════════════╗');
-  console.log('║       FIRST RUN: Installing dependencies...             ║');
-  console.log('║       This happens only once. Please wait...            ║');
+  console.log('║       Installing / updating dependencies...             ║');
+  if (missingDep) {
+    console.log('║       Trigger: missing package "' + missingDep.padEnd(20) + '" ║');
+  }
+  console.log('║       This may take 30-90 seconds. Please wait...       ║');
   console.log('╚══════════════════════════════════════════════════════════╝');
 
   try {
