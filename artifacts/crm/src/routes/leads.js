@@ -18,6 +18,14 @@ const upload = multer({
   }
 });
 
+function safeReturnUrl(url, fallback = '/leads') {
+  if (!url || typeof url !== 'string') return fallback;
+  if (url.length > 1000) return fallback;
+  if (url.includes('://') || url.startsWith('//')) return fallback;
+  if (!url.startsWith('/leads')) return fallback;
+  return url;
+}
+
 function buildLeadScope(user) {
   if (user.role === 'admin') return { where: '1=1', params: [] };
   if (user.role === 'manager') {
@@ -675,21 +683,23 @@ router.post('/', requireAuth, async (req, res) => {
 
 router.post('/bulk-action', requireAuth, async (req, res) => {
   const user = req.session.user;
+  const back = safeReturnUrl(req.body.return_url, '/leads');
+
   if (user.role === 'staff') {
     req.flash('error', 'You do not have permission for bulk actions.');
-    return res.redirect('/leads');
+    return res.redirect(back);
   }
 
   const { action, lead_ids, assigned_to: bulkAssignTo, status: bulkStatus } = req.body;
   if (!lead_ids || !action) {
     req.flash('error', 'No leads selected.');
-    return res.redirect('/leads');
+    return res.redirect(back);
   }
 
   const ids = Array.isArray(lead_ids) ? lead_ids.map(id => parseInt(id)).filter(Boolean) : [parseInt(lead_ids)].filter(Boolean);
   if (!ids.length) {
     req.flash('error', 'No valid leads selected.');
-    return res.redirect('/leads');
+    return res.redirect(back);
   }
 
   const scope = buildLeadScope(user);
@@ -701,7 +711,7 @@ router.post('/bulk-action', requireAuth, async (req, res) => {
   const allowedIds = allowedRows.map(r => r.id);
   if (!allowedIds.length) {
     req.flash('error', 'No authorized leads in selection.');
-    return res.redirect('/leads');
+    return res.redirect(back);
   }
 
   const aph = allowedIds.map(() => '?').join(',');
@@ -723,7 +733,7 @@ router.post('/bulk-action', requireAuth, async (req, res) => {
     } else if (action === 'delete') {
       if (user.role !== 'admin') {
         req.flash('error', 'Only admin can delete leads.');
-        return res.redirect('/leads');
+        return res.redirect(back);
       }
       await execute(`DELETE FROM lead_activity_logs WHERE lead_id IN (${aph})`, allowedIds);
       await execute(`DELETE FROM lead_custom_field_values WHERE lead_id IN (${aph})`, allowedIds);
@@ -738,7 +748,122 @@ router.post('/bulk-action', requireAuth, async (req, res) => {
     req.flash('error', 'Bulk action failed.');
   }
 
-  res.redirect('/leads');
+  res.redirect(back);
+});
+
+// ── CSV Export (selected via ?ids=, or filtered via filter querystring) ───────
+router.get('/export', requireAuth, async (req, res) => {
+  const user = req.session.user;
+  const { ids, status, project_id, assigned_to, manager_id, source, date_from, date_to, followup_type, search, interest_level } = req.query;
+
+  const scope = buildLeadScope(user);
+  const conditions = [scope.where];
+  const params = [...scope.params];
+  let mode = 'filtered';
+
+  if (ids) {
+    mode = 'selected';
+    const idArr = String(ids).split(',').map(s => parseInt(s)).filter(Boolean);
+    if (!idArr.length) {
+      req.flash('error', 'No leads selected for export.');
+      return res.redirect('/leads');
+    }
+    if (idArr.length > 10000) {
+      req.flash('error', 'Cannot export more than 10000 leads at once.');
+      return res.redirect('/leads');
+    }
+    const ph = idArr.map(() => '?').join(',');
+    conditions.push(`l.id IN (${ph})`);
+    params.push(...idArr);
+  } else {
+    if (status) { conditions.push('l.status = ?'); params.push(status); }
+    if (project_id) { conditions.push('l.project_id = ?'); params.push(project_id); }
+    if (assigned_to && user.role !== 'staff') { conditions.push('l.assigned_to = ?'); params.push(assigned_to); }
+    if (manager_id && user.role === 'admin') {
+      conditions.push('l.project_id IN (SELECT project_id FROM user_projects WHERE user_id = ?)');
+      params.push(manager_id);
+    }
+    if (source) { conditions.push('l.source = ?'); params.push(source); }
+    if (date_from) { conditions.push('DATE(l.created_at) >= ?'); params.push(date_from); }
+    if (date_to) { conditions.push('DATE(l.created_at) <= ?'); params.push(date_to); }
+    if (search) { conditions.push('(l.full_name LIKE ? OR l.mobile LIKE ?)'); params.push(`%${search}%`, `%${search}%`); }
+    const today = new Date().toISOString().split('T')[0];
+    const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+    if (followup_type === 'today') { conditions.push('DATE(l.next_followup_date) = ?'); params.push(today); }
+    else if (followup_type === 'due') { conditions.push('l.next_followup_date < ? AND l.next_followup_date IS NOT NULL'); params.push(today); }
+    else if (followup_type === 'due_today') { conditions.push('l.next_followup_date <= ? AND l.next_followup_date IS NOT NULL'); params.push(today); }
+    else if (followup_type === 'tomorrow') { conditions.push('DATE(l.next_followup_date) = ?'); params.push(tomorrow); }
+    else if (followup_type === 'old') { conditions.push('l.next_followup_date < DATE_SUB(?, INTERVAL 7 DAY) AND l.next_followup_date IS NOT NULL'); params.push(today); }
+    else if (followup_type === 'none') { conditions.push('l.next_followup_date IS NULL'); }
+    if (interest_level) { conditions.push('l.interest_level = ?'); params.push(interest_level); }
+  }
+
+  const whereStr = conditions.join(' AND ');
+
+  try {
+    const leads = await query(`
+      SELECT l.id, l.full_name, l.mobile, l.source, l.status, l.interest_level,
+             l.next_followup_date, l.last_remark, l.created_at, l.updated_at,
+             p.name as project_name, u.name as assigned_name, m.name as manager_name
+      FROM leads l
+      LEFT JOIN projects p ON l.project_id = p.id
+      LEFT JOIN users u ON l.assigned_to = u.id
+      LEFT JOIN users m ON u.manager_id = m.id
+      WHERE ${whereStr}
+      ORDER BY l.created_at DESC
+      LIMIT 10000
+    `, params);
+
+    if (!leads.length) {
+      req.flash('error', mode === 'selected' ? 'No authorized leads in your selection.' : 'No leads match these filters.');
+      return res.redirect('back');
+    }
+
+    const csvEsc = (v) => {
+      if (v === null || v === undefined) return '';
+      const s = String(v);
+      if (/[",\n\r]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+      return s;
+    };
+    const fmtDate = (d) => {
+      if (!d) return '';
+      const dt = new Date(d);
+      if (isNaN(dt.getTime())) return String(d);
+      const pad = n => String(n).padStart(2, '0');
+      return `${dt.getFullYear()}-${pad(dt.getMonth()+1)}-${pad(dt.getDate())} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+    };
+
+    const headers = ['Lead ID', 'Name', 'Mobile', 'Email', 'Project', 'Source', 'Assigned To', 'Manager', 'Status', 'Interest', 'Follow-up Date', 'Last Remark', 'Created Date', 'Last Updated Date'];
+    const rows = leads.map(l => [
+      l.id,
+      l.full_name || '',
+      l.mobile || '',
+      '',
+      l.project_name || '',
+      l.source || '',
+      l.assigned_name || '',
+      l.manager_name || '',
+      l.status || '',
+      l.interest_level || '',
+      l.next_followup_date ? String(l.next_followup_date).slice(0, 10) : '',
+      l.last_remark || '',
+      fmtDate(l.created_at),
+      fmtDate(l.updated_at),
+    ]);
+    const csv = '\uFEFF' + [headers, ...rows].map(r => r.map(csvEsc).join(',')).join('\r\n');
+
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const fname = `leadslms_${mode}_leads_${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}.csv`;
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${fname}"`);
+    res.send(csv);
+  } catch (err) {
+    console.error('Lead export error:', err);
+    req.flash('error', 'Failed to export leads.');
+    res.redirect('/leads');
+  }
 });
 
 router.get('/:id', requireAuth, async (req, res) => {
@@ -917,7 +1042,8 @@ router.post('/:id/remark', requireAuth, async (req, res) => {
   const user = req.session.user;
   const leadId = req.params.id;
   const { remark } = req.body;
-  if (!remark) { req.flash('error', 'Remark cannot be empty.'); return res.redirect(`/leads/${leadId}`); }
+  const back = safeReturnUrl(req.body.return_url, `/leads/${leadId}`);
+  if (!remark) { req.flash('error', 'Remark cannot be empty.'); return res.redirect(back); }
   try {
     const lead = await authorizedLead(leadId, user);
     if (!lead) { req.flash('error', lead === null ? 'Lead not found.' : 'Access denied.'); return res.redirect('/leads'); }
@@ -929,7 +1055,7 @@ router.post('/:id/remark', requireAuth, async (req, res) => {
         await logTrackActivity(leadId, user.id, 'Remark Added', remark);
         await logActivity(leadId, user.id, 'Remark Added', `[${user.name}] ${remark}`);
         req.flash('success', 'Remark added.');
-        return res.redirect(`/leads/${leadId}`);
+        return res.redirect(back);
       }
     }
 
@@ -940,14 +1066,15 @@ router.post('/:id/remark', requireAuth, async (req, res) => {
     console.error(err);
     req.flash('error', 'Failed to add remark.');
   }
-  res.redirect(`/leads/${leadId}`);
+  res.redirect(back);
 });
 
 router.post('/:id/followup', requireAuth, async (req, res) => {
   const user = req.session.user;
   const leadId = req.params.id;
   const { next_followup_date, next_followup_time, remark } = req.body;
-  if (!next_followup_date) { req.flash('error', 'Follow-up date required.'); return res.redirect(`/leads/${leadId}`); }
+  const back = safeReturnUrl(req.body.return_url, `/leads/${leadId}`);
+  if (!next_followup_date) { req.flash('error', 'Follow-up date required.'); return res.redirect(back); }
   try {
     const lead = await authorizedLead(leadId, user);
     if (!lead) { req.flash('error', lead === null ? 'Lead not found.' : 'Access denied.'); return res.redirect('/leads'); }
@@ -965,7 +1092,7 @@ router.post('/:id/followup', requireAuth, async (req, res) => {
         await logTrackActivity(leadId, user.id, 'Follow-up Set', `Next follow-up: ${next_followup_date} ${next_followup_time || ''}${remark ? ' — ' + remark : ''}`);
         await logActivity(leadId, user.id, 'Follow-up Set', `[${user.name}] Next follow-up: ${next_followup_date} ${next_followup_time || ''}${remark ? ' — ' + remark : ''}`);
         req.flash('success', 'Follow-up updated.');
-        return res.redirect(`/leads/${leadId}`);
+        return res.redirect(back);
       }
     }
 
@@ -982,7 +1109,7 @@ router.post('/:id/followup', requireAuth, async (req, res) => {
     console.error(err);
     req.flash('error', 'Failed to update follow-up.');
   }
-  res.redirect(`/leads/${leadId}`);
+  res.redirect(back);
 });
 
 router.post('/:id/visit', requireAuth, async (req, res) => {
@@ -1119,8 +1246,9 @@ router.post('/:id/assign', requireAuth, async (req, res) => {
   const user = req.session.user;
   const leadId = req.params.id;
   const { assigned_to } = req.body;
+  const back = safeReturnUrl(req.body.return_url, `/leads/${leadId}`);
 
-  if (user.role === 'staff') { req.flash('error', 'Access denied.'); return res.redirect(`/leads/${leadId}`); }
+  if (user.role === 'staff') { req.flash('error', 'Access denied.'); return res.redirect(back); }
 
   try {
     const lead = await authorizedLead(leadId, user);
@@ -1128,7 +1256,7 @@ router.post('/:id/assign', requireAuth, async (req, res) => {
 
     if (user.role === 'manager' && assigned_to) {
       if (!(await validateAssignment(user.id, assigned_to))) {
-        req.flash('error', 'Can only assign to staff in your team.'); return res.redirect(`/leads/${leadId}`);
+        req.flash('error', 'Can only assign to staff in your team.'); return res.redirect(back);
       }
     }
 
@@ -1141,7 +1269,7 @@ router.post('/:id/assign', requireAuth, async (req, res) => {
     console.error(err);
     req.flash('error', 'Failed to reassign lead.');
   }
-  res.redirect(`/leads/${leadId}`);
+  res.redirect(back);
 });
 
 // ── Quick inline status change (JSON API, called from leads list) ─────────────

@@ -30,3 +30,9 @@ id = "ovboU6oMYlhydpkYbGXsY"
 uri = "file://artifacts/crm/public/LeadsLMS-v1.0.0.zip"
 type = "unspecified"
 title = "LeadsLMS v1.0.0 — Full Release with Backup/Restore/Update System"
+
+[[outputs]]
+id = "08Fi55oH9AhRBHpxlPSLC"
+uri = "file://artifacts/crm/public/LeadsLMS-v1.0.1.zip"
+type = "unspecified"
+title = "LeadsLMS v1.0.1 — CSV Export + Filter Persistence"

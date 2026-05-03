@@ -1,0 +1,164 @@
+My live CRM LeadsLMS needs two important updates. The CRM is already live and my sales team is using it, so do not break existing data or features.
+
+IMPORTANT:
+- Do not rebuild the CRM.
+- Do not reset database.
+- Do not remove existing lead filters or bulk actions.
+- First inspect current lead list page, filter logic, bulk action logic, API routes, and database schema.
+- Keep the existing UI style same.
+
+UPDATE 1: SELECTED LEADS EXPORT TO CSV
+
+Currently there is no export option for leads.
+
+Requirement:
+1. In the Leads page bulk action area, where selected leads count and “Choose Action” dropdown is shown, add a new action:
+   - Export CSV
+
+2. Export should work for selected leads only.
+   Example:
+   - I select 19 leads
+   - Choose Action → Export CSV
+   - Click Apply
+   - System downloads CSV file of only those selected leads
+
+3. CSV should include important lead fields:
+   - Lead ID
+   - Name
+   - Mobile
+   - Email if available
+   - Project
+   - Source
+   - Assigned To
+   - Manager if available
+   - Status
+   - Interest
+   - Follow-up Date
+   - Last Note / Remark
+   - Created Date
+   - Last Updated Date
+
+4. CSV filename format:
+   `leadslms_selected_leads_YYYY-MM-DD_HH-mm.csv`
+
+5. Only logged-in authorized users can export.
+6. Super Admin can export any selected leads.
+7. Manager can export only leads allowed under their project/team access.
+8. Staff can export only their own assigned leads if staff export permission is allowed in existing role logic.
+9. Add backend permission validation. Do not rely only on frontend selected IDs.
+10. Add proper error message if no lead is selected.
+
+Optional but preferred:
+Add one more button near Filter/Clear:
+- Export Filtered Leads
+
+This should export all leads currently matching active filters, not only current page. Example:
+If I filter Project = Green Villa 2 and Assigned To = Anushka Singh, then clicking Export Filtered Leads should download all matching leads.
+
+UPDATE 2: FILTER SHOULD STAY ACTIVE AFTER LEAD UPDATE
+
+Major issue:
+When I apply a filter like Today’s Follow-up, and then update one lead after calling it, the CRM resets back to default all leads list. This is wasting time because staff has to filter again after every call.
+
+Required behavior:
+1. When filters are applied, keep those filters active even after:
+   - status update
+   - follow-up date update
+   - lead note update
+   - assigning lead
+   - editing lead from modal/page
+   - quick action update
+
+2. Example:
+   - I filter Today’s Follow-up leads
+   - I call first lead
+   - I update status and set next follow-up date
+   - That updated lead should disappear from Today’s Follow-up list if it no longer matches the filter
+   - Remaining filtered leads should stay visible
+   - Page should not reset to all leads
+
+3. Preserve all current filter values:
+   - Search
+   - Status
+   - Project
+   - Manager
+   - Assigned To
+   - Source
+   - Interest
+   - Follow-up filter
+   - Date From
+   - Date To
+   - Pagination page
+   - Per page value
+
+4. Best implementation:
+   - Store active filters in URL query parameters OR frontend state/localStorage.
+   - After lead update, reload/refetch leads using same active filters.
+   - Do not redirect to default leads page after update.
+   - If current lead no longer matches active filter, remove only that lead from visible list.
+   - Do not clear filters unless user clicks Clear.
+
+5. If user clicks Clear button, then only filters should reset.
+
+6. This should work on:
+   - Leads list page
+   - Today’s Follow-up list
+   - Due Follow-up list
+   - Project-wise lead lists
+   - Assigned-to filtered lists
+   - Status filtered lists
+
+UPDATE 3: USER EXPERIENCE IMPROVEMENT
+
+After lead update:
+1. Show small success toast:
+   “Lead updated successfully”
+2. Keep user on same filtered list.
+3. Do not scroll back to top unnecessarily if possible.
+4. Keep selected filters visible in filter boxes.
+5. If list refreshes, refresh only table data, not full page reset.
+
+TESTING REQUIRED
+
+Please test these cases:
+
+Case 1:
+- Select 5 leads
+- Export CSV
+- Confirm CSV contains only selected 5 leads
+
+Case 2:
+- Filter Assigned To = Anushka Singh
+- Select 10 leads
+- Export CSV
+- Confirm exported leads belong to Anushka only
+
+Case 3:
+- Filter Today’s Follow-up
+- Update first lead’s next follow-up date to future date
+- Confirm that lead disappears
+- Confirm remaining Today’s Follow-up leads stay visible
+- Confirm filter is still active
+
+Case 4:
+- Filter Project = Green Villa 2 + Status = Interested
+- Update one lead status to NR-SO-NP-BUSY
+- Confirm only that lead disappears
+- Confirm rest filtered leads remain
+
+Case 5:
+- Click Clear
+- Confirm only then CRM returns to default all leads list
+
+FINAL OUTPUT REQUIRED:
+After completing changes, provide:
+1. Files created
+2. Files modified
+3. Backend routes/API added
+4. Any database changes, if required
+5. Exact server paths to upload/replace on Hostinger
+6. Testing checklist
+7. Rollback notes
+
+Very important:
+This CRM is live. Please keep existing data safe and do not break current lead management workflow.

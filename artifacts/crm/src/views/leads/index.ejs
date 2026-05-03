@@ -102,6 +102,11 @@ const currentPerPage = filters.per_page || '25';
         <button type="submit" class="btn btn-sm btn-primary flex-grow-1"><i class="bi bi-search"></i> Filter</button>
         <a href="/leads" class="btn btn-sm btn-outline-secondary">Clear</a>
       </div>
+      <div class="col-12">
+        <button type="button" class="btn btn-sm btn-outline-success" id="exportFilteredBtn" title="Download CSV of all leads matching current filters">
+          <i class="bi bi-file-earmark-spreadsheet me-1"></i>Export Filtered Leads to CSV
+        </button>
+      </div>
     </form>
   </div>
 </div>
@@ -111,6 +116,7 @@ const currentPerPage = filters.per_page || '25';
   <div class="card-body py-2 px-3">
     <form method="POST" action="/leads/bulk-action" id="bulkForm">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="return_url" class="bulk-return-url" value="">
       <div id="bulkLeadInputs"></div>
       <div class="d-flex align-items-center gap-2 flex-wrap">
         <span class="fw-semibold" style="font-size:.88rem;"><i class="bi bi-check2-square me-1"></i><span id="bulkCount">0</span> selected</span>
@@ -120,6 +126,7 @@ const currentPerPage = filters.per_page || '25';
             <option value="">Choose Action</option>
             <option value="assign">Assign To</option>
             <option value="status">Change Status</option>
+            <option value="export">Export CSV</option>
             <% if (user.role === 'admin') { %><option value="delete">Delete</option><% } %>
           </select>
         </div>
@@ -324,6 +331,7 @@ const currentPerPage = filters.per_page || '25';
     <div class="modal-content">
       <form id="remarkForm" method="POST" action="">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="return_url" class="modal-return-url" value="">
         <div class="modal-header">
           <h5 class="modal-title"><i class="bi bi-chat-left-text me-2"></i>Add Remark</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -349,6 +357,7 @@ const currentPerPage = filters.per_page || '25';
     <div class="modal-content">
       <form id="followupForm" method="POST" action="">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="return_url" class="modal-return-url" value="">
         <div class="modal-header">
           <h5 class="modal-title"><i class="bi bi-calendar-event me-2"></i>Set Follow-up</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -434,6 +443,7 @@ const currentPerPage = filters.per_page || '25';
     <div class="modal-content">
       <form id="assignForm" method="POST" action="">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="return_url" class="modal-return-url" value="">
         <div class="modal-header">
           <h5 class="modal-title"><i class="bi bi-person-check me-2"></i>Assign Lead</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -459,11 +469,18 @@ const currentPerPage = filters.per_page || '25';
 <% } %>
 
 <script>
+// Build the return URL from the current page (path + query) so the server can
+// redirect the user back to their filtered list after a modal action.
+function _currentReturnUrl() {
+  return window.location.pathname + window.location.search;
+}
+
 document.getElementById('remarkModal').addEventListener('show.bs.modal', function(e) {
   var btn = e.relatedTarget;
   this.querySelector('#remarkLeadName').textContent = 'Lead: ' + btn.dataset.leadName;
   this.querySelector('#remarkForm').action = '/leads/' + btn.dataset.leadId + '/remark';
   this.querySelector('textarea[name="remark"]').value = '';
+  this.querySelector('.modal-return-url').value = _currentReturnUrl();
 });
 
 document.getElementById('followupModal').addEventListener('show.bs.modal', function(e) {
@@ -472,6 +489,7 @@ document.getElementById('followupModal').addEventListener('show.bs.modal', funct
   this.querySelector('#followupForm').action = '/leads/' + btn.dataset.leadId + '/followup';
   this.querySelector('#followupDate').value = btn.dataset.followupDate || '';
   this.querySelector('textarea[name="remark"]').value = '';
+  this.querySelector('.modal-return-url').value = _currentReturnUrl();
 });
 
 <% if (user.role !== 'staff') { %>
@@ -480,8 +498,23 @@ document.getElementById('assignModal').addEventListener('show.bs.modal', functio
   this.querySelector('#assignLeadName').textContent = 'Lead: ' + btn.dataset.leadName;
   this.querySelector('#assignForm').action = '/leads/' + btn.dataset.leadId + '/assign';
   this.querySelector('select[name="assigned_to"]').value = btn.dataset.assignedId || '';
+  this.querySelector('.modal-return-url').value = _currentReturnUrl();
 });
 <% } %>
+
+// Export Filtered Leads button → reuses the filter form's current values
+(function() {
+  var btn = document.getElementById('exportFilteredBtn');
+  if (!btn) return;
+  btn.addEventListener('click', function() {
+    var form = btn.closest('form');
+    var params = new URLSearchParams(new FormData(form));
+    // Drop empty values so the URL stays clean
+    var clean = new URLSearchParams();
+    params.forEach(function(v, k) { if (v !== '' && k !== 'per_page') clean.append(k, v); });
+    window.location.href = '/leads/export' + (clean.toString() ? '?' + clean.toString() : '');
+  });
+})();
 
 document.getElementById('perPageSelect').addEventListener('change', function() {
   var url = new URL(window.location.href);
@@ -546,11 +579,29 @@ bulkActionSelect.addEventListener('change', function() {
   document.getElementById('bulkActionInput').value = v;
   document.getElementById('bulkAssignWrap').style.display = v === 'assign' ? 'inline-block' : 'none';
   document.getElementById('bulkStatusWrap').style.display = v === 'status' ? 'inline-block' : 'none';
-  document.getElementById('bulkSubmitBtn').disabled = !v;
+  var btn = document.getElementById('bulkSubmitBtn');
+  btn.disabled = !v;
+  // Relabel button when exporting so it's clear what will happen
+  btn.innerHTML = (v === 'export')
+    ? '<i class="bi bi-download me-1"></i>Download CSV'
+    : '<i class="bi bi-check-lg me-1"></i>Apply';
 });
 
 document.getElementById('bulkForm').addEventListener('submit', function(e) {
   var action = document.getElementById('bulkActionInput').value;
+
+  // Always populate return_url so server redirects back to current filter view
+  var rurl = document.querySelector('.bulk-return-url');
+  if (rurl) rurl.value = window.location.pathname + window.location.search;
+
+  if (action === 'export') {
+    // Hijack: route through GET /leads/export?ids=... so browser downloads CSV
+    e.preventDefault();
+    if (!selectedLeads.size) { alert('Please select at least one lead to export.'); return; }
+    var ids = Array.from(selectedLeads).join(',');
+    window.location.href = '/leads/export?ids=' + encodeURIComponent(ids);
+    return;
+  }
   if (action === 'delete') {
     if (!confirm('Are you sure you want to delete ' + selectedLeads.size + ' lead(s)? This cannot be undone.')) {
       e.preventDefault();
